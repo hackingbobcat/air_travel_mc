@@ -45,9 +45,9 @@ def airlines_by_route(departure:str, state:str, arrivals:list) -> pd.DataFrame:
     for arrival in arrivals:
 
         airlines = df[(df["ORIGIN"]==departure) & (df["DEST"]==arrival)]
-        freq = airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True).to_dict()
-        freq["origin"] = departure
-        freq["destination"] = arrival
+        freq = airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True).to_list()
+        #freq["origin"] = departure
+        #freq["destination"] = arrival
         freqs.append(freq)
     airlines_routes = pd.DataFrame(freqs)
     print(airlines_routes)
