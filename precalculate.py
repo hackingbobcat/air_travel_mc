@@ -3,7 +3,7 @@ import os
 
 def most_common_destinations(departure:str, state:str) -> dict:
     """
-    A function to calcualte the most common destination airports from a given departure airport.  Uses Bureau of Transportation
+    A function to calculate the most common destination airports from a given departure airport.  Uses Bureau of Transportation
     Statistics on-time flight data:  https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
 
     Parameters:
@@ -45,12 +45,11 @@ def airlines_by_route(departure:str, state:str, arrivals:list) -> pd.DataFrame:
     for arrival in arrivals:
 
         airlines = df[(df["ORIGIN"]==departure) & (df["DEST"]==arrival)]
-        freq = airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True).to_list()
-        #freq["origin"] = departure
-        #freq["destination"] = arrival
+        freq = round(airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True),3).to_dict()
+        print(freq)
         freqs.append(freq)
     airlines_routes = pd.DataFrame(freqs)
-    print(airlines_routes)
+    #print(airlines_routes)
     return airlines_routes
 
 airlines_by_route("LGA","NY",["ORD","ATL","BOS"])

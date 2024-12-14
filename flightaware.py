@@ -4,14 +4,15 @@ import pandas as pd
 from dotenv import load_dotenv
 import datetime
 import time
+import json
 
 load_dotenv()
 API_KEY = os.getenv("API_KEY")
 
 # Getting start and end dates
-enddate = datetime.datetime.now().isoformat()
-initdate = enddate - datetime.timedelta(days=10)
-initdate = initdate.isoformat()
+#enddate = datetime.datetime.now().isoformat()
+#initdate = enddate - datetime.timedelta(days=10)
+#initdate = initdate.isoformat()
 
 
 def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
@@ -36,7 +37,7 @@ def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
     assert len(depart) == 4, "Invalid departure airport ICAO code"
     assert len(arrive) == 4, "Invalid arrival airport ICAO code"
     request_slug = "https://aeroapi.flightaware.com/aeroapi/airports/"+depart+"/flights/to/"+arrive
-    payload = {'type': 'Airline', 'connection': 'nonstop', 'start': initdate, 'end': enddate,'maxpages':'10'}
+    payload = {'type': 'Airline', 'connection': 'nonstop','max_pages':1}
     headers = {'Accept': 'application/json; charset=UTF-8', 'x-apikey': API_KEY}
     try:
         res = requests.get(request_slug, params=payload, headers=headers)
@@ -45,8 +46,18 @@ def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
     except TimeoutError:
         print("AeroAPI request timed out")
     parseme = res.json()
-    df = pd.DataFrame(parseme)
+    #print(parseme)
+    flight_list = []
+    for flight in parseme["flights"]:
+            flight_deets = {}
+            flight_deets["operator"] = flight["segments"][0]["operator_iata"]
+            flight_deets["equipment"] = flight["segments"][0]["aircraft_type"]
+            flight_deets["distance"] = flight["segments"][0]["route_distance"]
+            flight_list.append(flight_deets)
+    
+    df = pd.DataFrame(flight_list)
     return df
+
 
 def calculate_equip_freq(flights:pd.DataFrame, airline:str) -> dict:
     """
@@ -54,10 +65,16 @@ def calculate_equip_freq(flights:pd.DataFrame, airline:str) -> dict:
     
     Parameters:
     flights: a pandas dataframe containing the equipment for all flights between two airports during a 10-day period along with their airlines
-    airline: a three-leter code designating the airline for which equipment frequencies should be returned
+    airline: a two-character IATA code designating the airline for which equipment frequencies should be returned
     
     Returns:
     a dictionary containing the frequencies of all equipment used to operate afligths between two airports for a specific airline
     """
+    
+    flights_by_airline = flights.loc[df["operator"] == airline]
+    counts = flights_by_airline.value_counts(normalize=True)
+
     return None
 
+df = retrieve_equipment("KSEA","KSLC")
+print(df)
