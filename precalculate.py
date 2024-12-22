@@ -10,8 +10,8 @@ def most_common_destinations(departure:str, state:str) -> dict:
     departure: a three-letter string indicating the IATA code of the departure airport
     state: a two-letter state code indicating which US state the departure airport is located within
 
-    Returns: a dictionary comtaining the top 25 destination airports from the given departure airport along with their normalized frequencies.
-    Frequenices add to 100%.
+    Returns: a dictionary containing the top 25 destination airports from the given departure airport and their normalized 
+    frequencies. Frequencies add to 100%.
 
     Exceptions:
 
@@ -34,10 +34,10 @@ def airlines_by_route(departure:str, state:str, arrivals:list) -> pd.DataFrame:
     Parameters:
     departure:  three-letter string representing the IATA code for origin airport
     state: a two-letter state code indicating which US state the departure airport is located within
-    arrivals:  list containing the IATA codes for the most commmon destination airports from the given origin airport
+    arrivals:  list containing the IATA codes for the most common destination airports from the given origin airport
 
     Returns:
-    pandas DataFrame containing the percentage of each airline flying the given route
+    pandas DataFrame containing the normalized frequency of each airline flying the given route.  Frequencies add to 100%.
     """
     filename = "./flights/"+state+".csv"
     df = pd.read_csv(filename)
