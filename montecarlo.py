@@ -47,15 +47,14 @@ def sample_departure_airport(departs: dict) -> str:
 def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
     
     """
-    Function to sample other airline flight distributions, including the most common destination airports 
-    from the provided departure airport, most common airlines for a given departure/destination
+    Function to sample airline flight distributions, including the most common destination airports 
+    from a provided departure airport, most common airlines for a given departure/destination
     pair, the most common equipment flown by a given airline on a given route, and distance of the given route.  
 
     Parameters:
     departure_airport: a string containing the IATA code for the departure airport.
     alldest: a pandas DataFrame containing rows for the most common destinations for top 50 most common US departure
-    airports along with route distance, airline frequency on that route, and equipment frequency on that route
-    equipment
+    airports along with route distance, airline frequency on that route, and equipment frequency on that route by airline.
     
 
     Returns:
@@ -113,6 +112,17 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
 
 def calculate_emissions(inputs: dict, emissions_lookup: dict) -> float:
 
+    """
+    Function to calculate total flight emmissions for a given Monte Carlo passenger.
+
+    Parameters:
+    inputs: a dictionary containing the parameters for the emission calculation.
+    emissions_lookup: a dictionary containing CO2-equivalent emissions per km traveled by aircraft type
+    
+
+    Returns:
+    
+    """
 
 
     return None
