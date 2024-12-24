@@ -1,8 +1,22 @@
 import pandas as pd
 from bs4 import BeautifulSoup
 import requests
+import re
 
 def parse_seatguru(airline_list: list) -> list:
+    
+    """
+    Function to parse seatguru.com to retireve cabin class distributions for U.S. domestic airlines
+    found there.  The other site to search is seatmaps.com and the function parse_seatmaps performs
+    this parsing.
+
+    Parameters:
+    airline_list: a list of airlines' seatmap pages to parse on seatguru.com
+
+    Returns:
+    cabins_by_aircraft: a list of dictionaries containing cabin class data by airline and aircraft type
+    
+    """
     cabins_by_aircraft = []
     
     for airline in airline_list:
@@ -27,10 +41,135 @@ def parse_seatguru(airline_list: list) -> list:
                 seattotal += numseats
                 if seatclass in ["First", "Polaris", "Delta One","Business","Flagship Business","Flagship First","Business (Suite)","Big Front"]:
                     busseats += numseats
-            seatfraction = busseats / seattotal
+            seatfraction = round((busseats / seattotal),3)
             aircraft_record["seatfraction"] = seatfraction
             cabins_by_aircraft.append(aircraft_record)
     return cabins_by_aircraft
-airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines","JetBlue_Airways"]
+
+def parse_seatmaps(airline_list: list) -> list:
+
+    """
+        Function to parse seatmaps.com to retireve cabin class distributions for U.S. domestic airlines
+        found there.  The other site to search is seatguru.com and the function parse_seatguru performs
+        this parsing.
+
+        Parameters:
+        airline_list: a list of airlines' seatmap pages to parse on seatguru.com
+
+        Returns:
+        cabins_by_aircraft: a list of dictionaries containing cabin class data by airline and aircraft type
+        
+        """
+    cabins_by_aircraft = []
+    for airline in airline_list:
+        # get main airline page
+        res = requests.get('https://seatmaps.com/airlines/'+airline)
+        page_html = res.text
+        soup = BeautifulSoup(page_html, 'lxml')
+        fleetlist = soup.find_all(class_="fleet-content-item")
+        # pull list of equipment from main airline page
+        for fleetitem in fleetlist:
+            urls = fleetitem.find_all("a")
+            for url in urls:
+                # for each equipment, pull URL of subpage and ingest that
+                aircraft_record = {}
+                aircraft_record["airline"] = airline
+                aircraft_record["equipment"] = url.contents[0]
+                equiplink = url['href']
+                res = requests.get('https://www.seatmaps.com'+equiplink)
+                page_html = res.text
+                soup = BeautifulSoup(page_html, 'lxml')
+                seats_paragraph = soup.find('dd',class_='info-block__aircraft-overview').next_element.next_element
+                #print(seats_paragraph)
+                seats = seats_paragraph.split(':')
+                cabins = seats[1].split(',')
+                seattotal = seats[0].split("seats")
+                seattotal = int(seattotal[0][-3:])
+                #print(seattotal)
+                busseats = 0
+                for cabin in cabins:
+                    if 'First' in cabin:
+                        busseats = int(cabin[:3].strip())
+                seatfraction = round((busseats / seattotal),3)
+                aircraft_record["seatfraction"] = seatfraction
+                cabins_by_aircraft.append(aircraft_record)
+    return cabins_by_aircraft
+
+def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
+    """
+    Function to clean up cabin class data by averaging different seatmaps for a single aircraft/airline pairing and reducing 
+    aircraft designations to the IATA standard.
+
+    Parameters:
+    cabindata: a list of dictionaries containing the seatmap data
+
+    Returns:
+    clean_cabindata: a cleaned pandas dataframe of cabin class data by airline and aircraft type
+    
+    """
+
+    airlinelist = ["American","United","Delta","Alaska","Frontier","Southwest","JetBlue"]
+    for dictionary in cabindata:
+        if "American" in dictionary["airline"]:
+            dictionary["airline"] = "AA"
+        elif "United" in dictionary["airline"]:
+            dictionary["airline"] = "UA"
+        elif "Delta" in dictionary["airline"]:
+            dictionary["airline"] = "DL"
+        elif "Alaska" in dictionary["airline"]:
+            dictionary["airline"] = "AS"
+        elif "JetBlue" in dictionary["airline"]:
+            dictionary["airline"] = "B6"
+        elif "Frontier" in dictionary["airline"]:
+            dictionary["airline"] = "F9"
+        elif "Allegiant" in dictionary["airline"]:
+            dictionary["airline"] = "G4"
+        elif "Southwest" in dictionary["airline"]:
+            dictionary["airline"] = "WN"
+        elif "horizon" in dictionary["airline"]:
+            dictionary["airline"] = "QX"
+        elif "psa" in dictionary["airline"]:
+            dictionary["airline"] = "OH"
+        elif "endeavor" in dictionary["airline"]:
+            dictionary["airline"] = "9E"
+        elif "envoy" in dictionary["airline"]:
+            dictionary["airline"] = "MQ"
+        elif "skywest" in dictionary["airline"]:
+            dictionary["airline"] = "OO"
+        # does the equipment have an ICAO designation in it e.g. (B738) in it?
+        x = re.search(r'\(.+\)', dictionary["equipment"])
+        if x:
+            # if ICAO designation present, use that
+            dictionary["equipment"] = dictionary["equipment"][x.start()+1:x.end()-1]
+        if not x:
+            # if not, do it manually
+            if "A320" in dictionary["equipment"]:
+                dictionary["equipment"] = "320"
+            elif "A321" in dictionary["equipment"]:
+                dictionary["equipment"] = "321"
+            elif "E170" in dictionary["equipment"]:
+                dictionary["equipment"] = "E170"
+            elif "E175" in dictionary["equipment"]:
+                dictionary["equipment"] = "E175"
+            elif "ERJ145" in dictionary["equipment"]:
+                dictionary["equipment"] = "E145"
+            elif "CRJ-200" in dictionary["equipment"]:
+                dictionary["equipment"] = "CRJ2"
+            elif "CRJ-700" in dictionary["equipment"]:
+                dictionary["equipment"] = "CRJ7"
+            elif "CRJ-900" in dictionary["equipment"]:
+                dictionary["equipment"] = "CRJ9"
+    tempdf = pd.DataFrame(cabindata)
+    tempdf['Avg_seatfraction'] = tempdf.groupby(by=['airline','equipment'])['seatfraction'].transform('mean')
+    tempdf = tempdf.drop_duplicates(subset=["airline","equipment","Avg_seatfraction"])
+    return tempdf
+
+
+airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines","JetBlue_Airways","Allegiant_Air","Southwest_Airlines"]
 ret = parse_seatguru(airline_list)
-print(ret)
+cleaned = cleanup_cabindata(ret)
+#print(cleaned)
+airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest"]
+ret = parse_seatmaps(airline_list)
+cleaned2 = cleanup_cabindata(ret)
+print(cleaned2)
