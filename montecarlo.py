@@ -2,6 +2,10 @@ import pandas as pd
 from random import choices
 from precalculate import most_common_destinations, airlines_by_route
 
+number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01, 8:0.01, 9:0.007, 10:0.0063,11:0.0057,12:0.051,13:0.046, 14:0.0041, 15:0.0037,16:0.0033,
+                   17: 0.003,18:0.0027,19:0.0024,20:0.0022,21:0.002, 22:0.0018,23:0.0016,24:0.0014,25:0.0013,26:0.0012,27: 0.0011,28:0.0009,29:0.0009,30:0.0008,31:0.0007}
+
+departure_airports = {}
 def sample_number_of_trips(number_flights_lookup: dict) -> int:
 
     """
@@ -40,9 +44,9 @@ def sample_departure_airport(departs: dict) -> str:
     population = list(departs.keys())
     weights = list(departs.values())
 
-    # sample the departure airport distribution and add to dictionary
+    # sample the departure airport distribution 
     depart_airport = choices(population=population, weights=weights)
-    
+    return depart_airport
 
 def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
     
@@ -130,6 +134,11 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict) -> float:
 def monte_carlo_loop(iterations: int) -> float:
 
     for i in range(iterations):
-        pull_random_samples()
+        # define number of trips
+        trips = sample_number_of_trips(number_of_trips)
+        if trips !=0:
+            dept = sample_departure_airport()
+        for i in range(trips):
+
 
     return None

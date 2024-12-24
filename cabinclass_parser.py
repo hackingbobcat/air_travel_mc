@@ -172,4 +172,6 @@ cleaned = cleanup_cabindata(ret)
 airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest"]
 ret = parse_seatmaps(airline_list)
 cleaned2 = cleanup_cabindata(ret)
-print(cleaned2)
+#print(cleaned2)
+business_seatfractions = pd.concat([cleaned, cleaned2])
+print(business_seatfractions)
