@@ -1,5 +1,7 @@
 import pandas as pd
 import os
+from csv import DictReader
+from flightaware import retrieve_equipment, calculate_equip_freq
 
 def most_common_destinations(departure:str, state:str) -> dict:
     """
@@ -27,7 +29,7 @@ def most_common_destinations(departure:str, state:str) -> dict:
     LUT = percent.to_dict()
     return LUT
 
-def airlines_by_route(departure:str, state:str, arrivals:list) -> pd.DataFrame:
+def airlines_by_route(departure:str, state:str, arrivals:list) -> list:
     """
     Function to return the percentage with which different airlines fly a given route.  
 
@@ -46,10 +48,52 @@ def airlines_by_route(departure:str, state:str, arrivals:list) -> pd.DataFrame:
 
         airlines = df[(df["ORIGIN"]==departure) & (df["DEST"]==arrival)]
         freq = round(airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True),3).to_dict()
-        print(freq)
+        #print(freq)
         freqs.append(freq)
-    airlines_routes = pd.DataFrame(freqs)
-    #print(airlines_routes)
-    return airlines_routes
 
-airlines_by_route("LGA","NY",["ORD","ATL","BOS"])
+    #print(airlines_routes)
+    return freqs
+
+def build_alldest_df():
+    """
+  
+    Function to build the "all destinations" dataframe from which the Monte Carlo loop will sample.  
+
+    Parameters:
+
+
+    Returns:
+    pandas DataFrame containing the all destination airports by departure airport, along with the frequencies of each destination,
+    the frequencies of each airline flying to each destination, the frequencies of each equipment type for each of these rows, and 
+    the route distance.  
+    """
+
+    alldest_df = pd.DataFrame()
+    alldest_list = []
+    alldest_row = {}
+    with open("./flights/dest_freq.csv", 'r') as f:
+     
+        dict_reader = DictReader(f)
+        list_of_airports = list(dict_reader)
+    print(list_of_airports)
+    for origin in list_of_airports:
+        print("Departure airport is: "+origin["IATA Code"].strip())
+        # get most common destinations and their frequencies
+        destinations = most_common_destinations(origin["IATA Code"].strip(),origin["State"].strip())
+        arrivals = list(destinations.keys())
+        arrival_freqs = list(destinations.values())
+        # get most common airlines by route and their frequencies
+        airlines = airlines_by_route(origin["IATA Code"].strip(),origin["State"].strip(),arrivals)
+        for (i, arrival) in enumerate(arrivals):
+
+            # the line of code below costs $0.05 every time it is called!
+            #df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
+            print(arrival)
+            print(airlines[i])
+            for key, value in airlines[i]:
+                
+        #print(destinations.keys())
+    #print(airlines)
+    return None
+
+build_alldest_df()

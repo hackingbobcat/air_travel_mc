@@ -42,6 +42,7 @@ def parse_seatguru(airline_list: list) -> list:
                 if seatclass in ["First", "Polaris", "Delta One","Business","Flagship Business","Flagship First","Business (Suite)","Big Front"]:
                     busseats += numseats
             seatfraction = round((busseats / seattotal),3)
+            aircraft_record["seattotal"] = seattotal
             aircraft_record["seatfraction"] = seatfraction
             cabins_by_aircraft.append(aircraft_record)
     return cabins_by_aircraft
@@ -91,6 +92,7 @@ def parse_seatmaps(airline_list: list) -> list:
                     if 'First' in cabin:
                         busseats = int(cabin[:3].strip())
                 seatfraction = round((busseats / seattotal),3)
+                aircraft_record["seattotal"] = seattotal
                 aircraft_record["seatfraction"] = seatfraction
                 cabins_by_aircraft.append(aircraft_record)
     return cabins_by_aircraft
@@ -136,6 +138,11 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["airline"] = "MQ"
         elif "skywest" in dictionary["airline"]:
             dictionary["airline"] = "OO"
+        elif "Spirit" in dictionary["airline"]:
+            dictionary["airline"] = "NK"
+        elif "republic" in dictionary["airline"]:
+            dictionary["airline"] = "YX"
+
         # does the equipment have an ICAO designation in it e.g. (B738) in it?
         x = re.search(r'\(.+\)', dictionary["equipment"])
         if x:
@@ -161,15 +168,17 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
                 dictionary["equipment"] = "CRJ9"
     tempdf = pd.DataFrame(cabindata)
     tempdf['Avg_seatfraction'] = tempdf.groupby(by=['airline','equipment'])['seatfraction'].transform('mean')
-    tempdf = tempdf.drop_duplicates(subset=["airline","equipment","Avg_seatfraction"])
+    tempdf["Avg_totalseats"] = tempdf.groupby(by=['airline','equipment'])['seattotal'].transform('mean')
+    tempdf = tempdf.drop_duplicates(subset=["airline","equipment","Avg_totalseats","Avg_seatfraction"])
+    tempdf = tempdf.drop(columns=["seattotal","seatfraction"])
     return tempdf
 
 
-airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines","JetBlue_Airways","Allegiant_Air","Southwest_Airlines"]
+airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines","JetBlue_Airways","Allegiant_Air","Southwest_Airlines","Spirit_Airlines"]
 ret = parse_seatguru(airline_list)
 cleaned = cleanup_cabindata(ret)
 #print(cleaned)
-airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest"]
+airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest","yx-republic-airways"]
 ret = parse_seatmaps(airline_list)
 cleaned2 = cleanup_cabindata(ret)
 #print(cleaned2)
