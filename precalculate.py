@@ -68,14 +68,14 @@ def build_alldest_df():
     the route distance.  
     """
 
-    alldest_df = pd.DataFrame()
+    
     alldest_list = []
     alldest_row = {}
-    with open("./flights/dest_freq.csv", 'r') as f:
-     
+    with open("./flights/dest_freq_test.csv", 'r') as f:
         dict_reader = DictReader(f)
         list_of_airports = list(dict_reader)
-    print(list_of_airports)
+    #print(list_of_airports)
+    #list_of_airports = [{"IATA Code":"SEA", "State":"WA"}]
     for origin in list_of_airports:
         print("Departure airport is: "+origin["IATA Code"].strip())
         # get most common destinations and their frequencies
@@ -88,12 +88,26 @@ def build_alldest_df():
 
             # the line of code below costs $0.05 every time it is called!
             #df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
+            df = pd.read_pickle("my_data.pkl")
             print(arrival)
             print(airlines[i])
-            for key, value in airlines[i]:
-                
-        #print(destinations.keys())
-    #print(airlines)
-    return None
+            for key, value in airlines[i].items():
+                equipfreq = calculate_equip_freq(df, key)
+                print(equipfreq)
+                for e, fre in equipfreq.items():
+                    alldest_row["origin"] = origin["IATA Code"].strip()
+                    alldest_row["destination"] = arrival
+                    alldest_row["dest_freq"] = arrival_freqs[i]
+                    alldest_row["airline"] = key
+                    alldest_row["airline_freq"] = value
+                    alldest_row["equip"] = e
+                    alldest_row["equipfreq"] = fre
+                    alldest_row["distance"] = int(df.iloc[0]["distance"])
+                    #print(alldest_row)
+                    alldest_list.append(alldest_row)
+                    alldest_row = {}
+    alldest_df = pd.DataFrame(alldest_list)
+    print(alldest_df)
+    return alldest_df
 
-build_alldest_df()
+outdf = build_alldest_df()

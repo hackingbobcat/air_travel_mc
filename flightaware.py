@@ -71,11 +71,6 @@ def calculate_equip_freq(flights:pd.DataFrame, airline:str) -> dict:
     a dictionary containing the frequencies of all equipment used to operate flights between two airports for a specific airline
     """
     
-    flights_by_airline = flights.loc[df["operator"] == airline]
-    counts = flights_by_airline.value_counts(normalize=True)
-    output = counts.to_dict()
-    return output
-
-df = retrieve_equipment("KSEA","KSLC")
-testout = calculate_equip_freq(df, "DL")
-print(testout)
+    flights_by_airline = flights.loc[flights["operator"] == airline]
+    counts = round(flights_by_airline["equipment"].value_counts(normalize=True),3).to_dict()
+    return counts
