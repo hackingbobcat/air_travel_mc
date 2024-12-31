@@ -142,30 +142,110 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["airline"] = "NK"
         elif "republic" in dictionary["airline"]:
             dictionary["airline"] = "YX"
+        elif "Hawaiian" in dictionary["airline"]:
+            dictionary["airline"] = "HA"
 
         # does the equipment have an ICAO designation in it e.g. (B738) in it?
         x = re.search(r'\(.+\)', dictionary["equipment"])
-        if x:
-            # if ICAO designation present, use that
-            dictionary["equipment"] = dictionary["equipment"][x.start()+1:x.end()-1]
-        if not x:
-            # if not, do it manually
-            if "A320" in dictionary["equipment"]:
-                dictionary["equipment"] = "320"
-            elif "A321" in dictionary["equipment"]:
-                dictionary["equipment"] = "321"
-            elif "E170" in dictionary["equipment"]:
-                dictionary["equipment"] = "E170"
-            elif "E175" in dictionary["equipment"]:
-                dictionary["equipment"] = "E175"
-            elif "ERJ145" in dictionary["equipment"]:
-                dictionary["equipment"] = "E145"
-            elif "CRJ-200" in dictionary["equipment"]:
-                dictionary["equipment"] = "CRJ2"
-            elif "CRJ-700" in dictionary["equipment"]:
-                dictionary["equipment"] = "CRJ7"
-            elif "CRJ-900" in dictionary["equipment"]:
-                dictionary["equipment"] = "CRJ9"
+        if "A320" in dictionary["equipment"]:
+            dictionary["equipment"] = "A320"
+        elif "737-700" in dictionary["equipment"]:
+            dictionary["equipment"] = "B737"
+        elif "737-800" in dictionary["equipment"]:
+            dictionary["equipment"] = "B738"
+        elif "737-900" in dictionary["equipment"]:
+            dictionary["equipment"] = "B739"
+        elif "ERJ-175" in dictionary["equipment"]:
+            dictionary["equipment"] = "E75S"
+        elif "E75" in dictionary["equipment"]:
+            dictionary["equipment"] = "E75S"
+        elif "ERJ-140" in dictionary["equipment"]:
+            dictionary["equipment"] = "E135"
+        elif "A319" in dictionary["equipment"]:
+            dictionary["equipment"] = "A319"
+        elif "A321" in dictionary["equipment"]:
+            dictionary["equipment"] = "A321"
+        elif "E170" in dictionary["equipment"]:
+            dictionary["equipment"] = "E170"
+        elif "E175" in dictionary["equipment"]:
+            dictionary["equipment"] = "E75S"
+        elif "ERJ145" in dictionary["equipment"]:
+            dictionary["equipment"] = "E145"
+        elif "ERJ-145" in dictionary["equipment"]:
+            dictionary["equipment"] = "E145"
+        elif "CRJ-200" in dictionary["equipment"]:
+            dictionary["equipment"] = "CRJ2"
+        elif "CRJ-700" in dictionary["equipment"]:
+            dictionary["equipment"] = "CRJ7"
+        elif "CRJ-900" in dictionary["equipment"]:
+            dictionary["equipment"] = "CRJ9"
+        elif "Q400" in dictionary["equipment"]:
+            dictionary["equipment"] = "DH8D"
+        elif "7M8" in dictionary["equipment"]:
+            dictionary["equipment"] = "B38M"
+        elif "(332)" in dictionary["equipment"]:
+            dictionary["equipment"] = "A332"
+        elif "777" in dictionary["equipment"]:
+            dictionary["equipment"] = "B772"
+        elif "77W" in dictionary["equipment"]:
+            dictionary["equipment"] = "B77W"
+        elif "333" in dictionary["equipment"]:
+            dictionary["equipment"] = "A333"
+        elif "339" in dictionary["equipment"]:
+            dictionary["equipment"] = "A339"
+        elif "359" in dictionary["equipment"]:
+            dictionary["equipment"] = "A359"
+        elif "767-300ER" in dictionary["equipment"]:
+            dictionary["equipment"] = "B763"
+        elif "767-400ER" in dictionary["equipment"]:
+            dictionary["equipment"] = "B763"
+        elif "777-200ER/LR" in dictionary["equipment"]:
+            dictionary["equipment"] = "B77L"
+        elif "777-300ER/LR" in dictionary["equipment"]:
+            dictionary["equipment"] = "B77W"
+        elif "A220-100" in dictionary["equipment"]:
+            dictionary["equipment"] = "BCS1"
+        elif "717" in dictionary["equipment"]:
+            dictionary["equipment"] = "B712"
+        elif "757-200" in dictionary["equipment"]:
+            dictionary["equipment"] = "B752"
+        elif "757-300" in dictionary["equipment"]:
+            dictionary["equipment"] = "B753"
+        elif "MD-88" in dictionary["equipment"]:
+            dictionary["equipment"] = "MD88"
+        elif "MD-90" in dictionary["equipment"]:
+            dictionary["equipment"] = "MD90"
+        elif "787-10" in dictionary["equipment"]:
+            dictionary["equipment"] = "B78X"
+        elif "787-8" in dictionary["equipment"]:
+            dictionary["equipment"] = "B788"
+        elif "787-9" in dictionary["equipment"]:
+            dictionary["equipment"] = "B789"
+        elif "Q200" in dictionary["equipment"]:
+            dictionary["equipment"] = "DH8B"
+        elif "Q300" in dictionary["equipment"]:
+            dictionary["equipment"] = "DH8C"
+        elif "EMB-120" in dictionary["equipment"]:
+            dictionary["equipment"] = "E120"
+        elif "SF3" in dictionary["equipment"]:
+            dictionary["equipment"] = "SF34"
+        elif "E-170" in dictionary["equipment"]:
+            dictionary["equipment"] = "E170"
+        elif "CRJ-100/200" in dictionary["equipment"]:
+            dictionary["equipment"] = "CRJ2"
+        elif "7M9" in dictionary["equipment"]:
+            dictionary["equipment"] = "B39M"
+        elif "E70" in dictionary["equipment"]:
+            dictionary["equipment"] = "E170"
+        elif "CRJ-550" in dictionary["equipment"]:
+            dictionary["equipment"] = "CRJ7"
+        elif "ERJ-135" in dictionary["equipment"]:
+            dictionary["equipment"] = "E135"
+        elif "E-190" in dictionary["equipment"]:
+            dictionary["equipment"] = "E190"
+        elif "ATR-42" in dictionary["equipment"]:
+            dictionary["equipment"] = "AT43"
+
     tempdf = pd.DataFrame(cabindata)
     tempdf['Avg_seatfraction'] = tempdf.groupby(by=['airline','equipment'])['seatfraction'].transform('mean')
     tempdf["Avg_totalseats"] = tempdf.groupby(by=['airline','equipment'])['seattotal'].transform('mean')
@@ -174,7 +254,8 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
     return tempdf
 
 
-airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines","JetBlue_Airways","Allegiant_Air","Southwest_Airlines","Spirit_Airlines"]
+airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines",\
+                "JetBlue_Airways","Allegiant_Air","Southwest_Airlines","Spirit_Airlines","Hawaiian_Airlines"]
 ret = parse_seatguru(airline_list)
 cleaned = cleanup_cabindata(ret)
 #print(cleaned)
@@ -182,5 +263,6 @@ airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-
 ret = parse_seatmaps(airline_list)
 cleaned2 = cleanup_cabindata(ret)
 #print(cleaned2)
-business_seatfractions = pd.concat([cleaned, cleaned2])
-print(business_seatfractions)
+business_seatfractions = pd.concat([cleaned, cleaned2]).reset_index(drop=True)
+#print ([type(c) for c in business_seatfractions.columns])
+business_seatfractions.to_csv("cabinclasses.csv")
