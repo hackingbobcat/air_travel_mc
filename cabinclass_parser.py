@@ -2,6 +2,7 @@ import pandas as pd
 from bs4 import BeautifulSoup
 import requests
 import re
+from tqdm import tqdm
 
 def parse_seatguru(airline_list: list) -> list:
     
@@ -55,14 +56,15 @@ def parse_seatmaps(airline_list: list) -> list:
         this parsing.
 
         Parameters:
-        airline_list: a list of airlines' seatmap pages to parse on seatguru.com
+        airline_list: a list of airlines' seatmap pages to parse on seatmaps.com
 
         Returns:
         cabins_by_aircraft: a list of dictionaries containing cabin class data by airline and aircraft type
         
         """
     cabins_by_aircraft = []
-    for airline in airline_list:
+    
+    for airline in tqdm(airline_list):
         # get main airline page
         res = requests.get('https://seatmaps.com/airlines/'+airline)
         page_html = res.text
@@ -71,6 +73,7 @@ def parse_seatmaps(airline_list: list) -> list:
         # pull list of equipment from main airline page
         for fleetitem in fleetlist:
             urls = fleetitem.find_all("a")
+            #print(airline)
             for url in urls:
                 # for each equipment, pull URL of subpage and ingest that
                 aircraft_record = {}
@@ -85,7 +88,10 @@ def parse_seatmaps(airline_list: list) -> list:
                 seats = seats_paragraph.split(':')
                 cabins = seats[1].split(',')
                 seattotal = seats[0].split("seats")
-                seattotal = int(seattotal[0][-3:])
+                #print(seattotal)
+                seattotal = (seattotal[0][-4:])
+                #print(seattotal)
+                seattotal = int(seattotal)
                 #print(seattotal)
                 busseats = 0
                 for cabin in cabins:
@@ -111,22 +117,22 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
     """
 
     airlinelist = ["American","United","Delta","Alaska","Frontier","Southwest","JetBlue"]
-    for dictionary in cabindata:
-        if "American" in dictionary["airline"]:
+    for dictionary in tqdm(cabindata):
+        if "american" in dictionary["airline"]:
             dictionary["airline"] = "AA"
-        elif "United" in dictionary["airline"]:
+        elif "united" in dictionary["airline"]:
             dictionary["airline"] = "UA"
-        elif "Delta" in dictionary["airline"]:
+        elif "delta" in dictionary["airline"]:
             dictionary["airline"] = "DL"
-        elif "Alaska" in dictionary["airline"]:
+        elif "alaska" in dictionary["airline"]:
             dictionary["airline"] = "AS"
-        elif "JetBlue" in dictionary["airline"]:
+        elif "jetblue" in dictionary["airline"]:
             dictionary["airline"] = "B6"
-        elif "Frontier" in dictionary["airline"]:
+        elif "frontier" in dictionary["airline"]:
             dictionary["airline"] = "F9"
-        elif "Allegiant" in dictionary["airline"]:
+        elif "allegiant" in dictionary["airline"]:
             dictionary["airline"] = "G4"
-        elif "Southwest" in dictionary["airline"]:
+        elif "southwest" in dictionary["airline"]:
             dictionary["airline"] = "WN"
         elif "horizon" in dictionary["airline"]:
             dictionary["airline"] = "QX"
@@ -138,17 +144,19 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["airline"] = "MQ"
         elif "skywest" in dictionary["airline"]:
             dictionary["airline"] = "OO"
-        elif "Spirit" in dictionary["airline"]:
+        elif "spirit" in dictionary["airline"]:
             dictionary["airline"] = "NK"
         elif "republic" in dictionary["airline"]:
             dictionary["airline"] = "YX"
-        elif "Hawaiian" in dictionary["airline"]:
+        elif "hawaiian" in dictionary["airline"]:
             dictionary["airline"] = "HA"
 
         # does the equipment have an ICAO designation in it e.g. (B738) in it?
         x = re.search(r'\(.+\)', dictionary["equipment"])
-        if "A320" in dictionary["equipment"]:
+        if dictionary["equipment"]=="Airbus A320":
             dictionary["equipment"] = "A320"
+        elif dictionary["equipment"]=="Airbus A320neo":
+            dictionary["equipment"] = "A20N"
         elif "737-700" in dictionary["equipment"]:
             dictionary["equipment"] = "B737"
         elif "737-800" in dictionary["equipment"]:
@@ -163,8 +171,10 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["equipment"] = "E135"
         elif "A319" in dictionary["equipment"]:
             dictionary["equipment"] = "A319"
-        elif "A321" in dictionary["equipment"]:
+        elif dictionary["equipment"]=="Airbus A321":
             dictionary["equipment"] = "A321"
+        elif dictionary["equipment"] == "Airbus A321neo":
+            dictionary["equipment"] = "A21N"
         elif "E170" in dictionary["equipment"]:
             dictionary["equipment"] = "E170"
         elif "E175" in dictionary["equipment"]:
@@ -179,14 +189,14 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["equipment"] = "CRJ7"
         elif "CRJ-900" in dictionary["equipment"]:
             dictionary["equipment"] = "CRJ9"
-        elif "Q400" in dictionary["equipment"]:
-            dictionary["equipment"] = "DH8D"
+        #elif "Q400" in dictionary["equipment"]:
+        #    dictionary["equipment"] = "DH8D"
         elif "7M8" in dictionary["equipment"]:
             dictionary["equipment"] = "B38M"
         elif "(332)" in dictionary["equipment"]:
             dictionary["equipment"] = "A332"
-        elif "777" in dictionary["equipment"]:
-            dictionary["equipment"] = "B772"
+        #elif "777" in dictionary["equipment"]:
+        #    dictionary["equipment"] = "B772"
         elif "77W" in dictionary["equipment"]:
             dictionary["equipment"] = "B77W"
         elif "333" in dictionary["equipment"]:
@@ -198,10 +208,10 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
         elif "767-300ER" in dictionary["equipment"]:
             dictionary["equipment"] = "B763"
         elif "767-400ER" in dictionary["equipment"]:
-            dictionary["equipment"] = "B763"
-        elif "777-200ER/LR" in dictionary["equipment"]:
-            dictionary["equipment"] = "B77L"
-        elif "777-300ER/LR" in dictionary["equipment"]:
+            dictionary["equipment"] = "B764"
+        elif "777-200ER" in dictionary["equipment"]:
+            dictionary["equipment"] = "B772"
+        elif "777-300ER" in dictionary["equipment"]:
             dictionary["equipment"] = "B77W"
         elif "A220-100" in dictionary["equipment"]:
             dictionary["equipment"] = "BCS1"
@@ -221,16 +231,16 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["equipment"] = "B788"
         elif "787-9" in dictionary["equipment"]:
             dictionary["equipment"] = "B789"
-        elif "Q200" in dictionary["equipment"]:
-            dictionary["equipment"] = "DH8B"
-        elif "Q300" in dictionary["equipment"]:
-            dictionary["equipment"] = "DH8C"
-        elif "EMB-120" in dictionary["equipment"]:
-            dictionary["equipment"] = "E120"
-        elif "SF3" in dictionary["equipment"]:
-            dictionary["equipment"] = "SF34"
+        elif "A220-300" in dictionary["equipment"]:
+            dictionary["equipment"] = "BCS3"
+        elif "A330-200" in dictionary["equipment"]:
+            dictionary["equipment"] = "A332"
         elif "E-170" in dictionary["equipment"]:
             dictionary["equipment"] = "E170"
+        elif "MAX 8" in dictionary["equipment"]:
+            dictionary["equipment"] = "B38M"
+        elif "MAX 9" in dictionary["equipment"]:
+            dictionary["equipment"] = "B39M"
         elif "CRJ-100/200" in dictionary["equipment"]:
             dictionary["equipment"] = "CRJ2"
         elif "7M9" in dictionary["equipment"]:
@@ -243,8 +253,14 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
             dictionary["equipment"] = "E135"
         elif "E-190" in dictionary["equipment"]:
             dictionary["equipment"] = "E190"
-        elif "ATR-42" in dictionary["equipment"]:
-            dictionary["equipment"] = "AT43"
+        elif "E190" in dictionary["equipment"]:
+            dictionary["equipment"] = "E190"
+        elif "A330-300" in dictionary["equipment"]:
+            dictionary["equipment"] = "A333"
+        elif "A330-900neo" in dictionary["equipment"]:
+            dictionary["equipment"] = "A339"
+        elif "A350-900" in dictionary["equipment"]:
+            dictionary["equipment"] = "A359"
 
     tempdf = pd.DataFrame(cabindata)
     tempdf['Avg_seatfraction'] = tempdf.groupby(by=['airline','equipment'])['seatfraction'].transform('mean')
@@ -254,15 +270,11 @@ def cleanup_cabindata(cabindata: list) -> pd.DataFrame:
     return tempdf
 
 
-airline_list = ["Alaska_Airlines","American_Airlines","Delta_Airlines","Frontier_Airlines","United_Airlines",\
-                "JetBlue_Airways","Allegiant_Air","Southwest_Airlines","Spirit_Airlines","Hawaiian_Airlines"]
-ret = parse_seatguru(airline_list)
-cleaned = cleanup_cabindata(ret)
-#print(cleaned)
-airline_list = ["qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest","yx-republic-airways"]
+airline_list = ["as-alaska-airlines","aa-american-airlines","dl-delta","f9-frontier-airlines","ua-united",\
+                "b6-jetblue-airways","g4-allegiant-air","wn-southwest-airlines","nk-spirit-airlines","ha-hawaiian-airlines",\
+                "qx-horizon-air", "oh-psa-airlines","9e-endeavor-air","mq-envoy-air","oo-skywest","yx-republic-airways"]
+print("Scraping:")
 ret = parse_seatmaps(airline_list)
-cleaned2 = cleanup_cabindata(ret)
-#print(cleaned2)
-business_seatfractions = pd.concat([cleaned, cleaned2]).reset_index(drop=True)
-#print ([type(c) for c in business_seatfractions.columns])
+print("Cleaning:")
+business_seatfractions = cleanup_cabindata(ret)
 business_seatfractions.to_csv("cabinclasses.csv")

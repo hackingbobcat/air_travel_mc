@@ -2,6 +2,7 @@ import pandas as pd
 import os
 from csv import DictReader
 from flightaware import retrieve_equipment, calculate_equip_freq
+from tqdm import tqdm
 
 def most_common_destinations(departure:str, state:str) -> dict:
     """
@@ -76,7 +77,7 @@ def build_alldest_df():
         list_of_airports = list(dict_reader)
     #print(list_of_airports)
     #list_of_airports = [{"IATA Code":"SEA", "State":"WA"}]
-    for origin in list_of_airports:
+    for origin in tqdm(list_of_airports):
         print("Departure airport is: "+origin["IATA Code"].strip())
         # get most common destinations and their frequencies
         destinations = most_common_destinations(origin["IATA Code"].strip(),origin["State"].strip())
@@ -90,10 +91,10 @@ def build_alldest_df():
             #df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
             df = pd.read_pickle("my_data.pkl")
             print(arrival)
-            print(airlines[i])
+            #print(airlines[i])
             for key, value in airlines[i].items():
                 equipfreq = calculate_equip_freq(df, key)
-                print(equipfreq)
+                #print(equipfreq)
                 for e, fre in equipfreq.items():
                     alldest_row["origin"] = origin["IATA Code"].strip()
                     alldest_row["destination"] = arrival
