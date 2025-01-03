@@ -7,10 +7,10 @@ number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01,
                    17: 0.003,18:0.0027,19:0.0024,20:0.0022,21:0.002, 22:0.0018,23:0.0016,24:0.0014,25:0.0013,26:0.0012,27: 0.0011,28:0.0009,29:0.0009,30:0.0008,31:0.0007}
 
 
-# these are taken from the ICAO carbon emissions calculator methodlogy v 13, Appendix A.
+# these are taken from the ICAO carbon emissions calculator methodology v 13, Appendix A.
 passenger_load_factor = .791
 passenger_to_cargo_factor = 0.9335
-abreast_ratio = 1.5 # assuming 4 business class seats for every 6 economy class seats
+abreast_ratio = 1.5 # assuming 4 business/first class seats for every 6 economy class seats
 
 
 def sample_number_of_trips(number_flights_lookup: dict) -> int:

@@ -1,5 +1,7 @@
 import os
 import requests
+from requests.adapters import HTTPAdapter
+from requests.packages.urllib3.util.retry import Retry
 import pandas as pd
 from dotenv import load_dotenv
 import datetime
@@ -19,11 +21,12 @@ def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
 
     """
     Function to retrieve all of the flights from the FlightAware AeroAPI between an defined origin airport and a defined 
-    destination airport during the period from 10 days before today's date to today's date.  
+    destination airport during the period from 10 days before today's date to today's date.  Function costs $0.05 every
+    time it is called!
 
     Parameters:
-    depart: a string defining the ICAO code for the departure airport (must be US)
-    arrive: a string defining the ICAO code for the arrival airport (must be US)
+    depart: a string defining the 3-letter IATA code for the departure airport (must be US)
+    arrive: a string defining the 3-letter IATA code for the arrival airport (must be US)
 
     Returns:
     a DataFrame containing the departure airport code, arrival airport code, airline code, and equipment for all flights
@@ -34,13 +37,20 @@ def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
     TimeoutError: AeroAPI request timed out.
     """
 
-    assert len(depart) == 4, "Invalid departure airport ICAO code"
-    assert len(arrive) == 4, "Invalid arrival airport ICAO code"
-    request_slug = "https://aeroapi.flightaware.com/aeroapi/airports/"+depart+"/flights/to/"+arrive
+
+    AEROAPI_BASE_URL = "https://aeroapi.flightaware.com/aeroapi"
+    AEROAPI = requests.Session()
+    AEROAPI.headers.update({"Accept": "application/json; charset=UTF-8","x-apikey": API_KEY})  
+    assert len(depart) == 3, "Invalid departure airport IATA code"
+    assert len(arrive) == 3, "Invalid arrival airport IATA code"
+    request_slug = AEROAPI_BASE_URL+"/airports/"+depart+"/flights/to/"+arrive
     payload = {'type': 'Airline', 'connection': 'nonstop','max_pages':1}
-    headers = {'Accept': 'application/json; charset=UTF-8', 'x-apikey': API_KEY}
     try:
-        res = requests.get(request_slug, params=payload, headers=headers)
+        res = AEROAPI.get(request_slug, params=payload, timeout=5)
+        if res.status_code != 200:
+            if res.status_code == 429:
+                 print("Reply after: "+res.headers["Reply-After"])
+            raise ValueError(res.status_code)
     except ConnectionError:
         print("AeroAPI connection error!")
     except TimeoutError:
@@ -56,6 +66,7 @@ def retrieve_equipment(depart:str, arrive:str) -> pd.DataFrame:
             flight_list.append(flight_deets)
     
     df = pd.DataFrame(flight_list)
+    df.to_pickle("./flights/"+depart+"_"+arrive+".pkl")
     return df
 
 

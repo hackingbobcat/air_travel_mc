@@ -1,8 +1,10 @@
 import pandas as pd
 import os
+from pathlib import Path
 from csv import DictReader
 from flightaware import retrieve_equipment, calculate_equip_freq
 from tqdm import tqdm
+import time
 
 def most_common_destinations(departure:str, state:str) -> dict:
     """
@@ -86,16 +88,29 @@ def build_alldest_df():
         # get most common airlines by route and their frequencies
         airlines = airlines_by_route(origin["IATA Code"].strip(),origin["State"].strip(),arrivals)
         for (i, arrival) in enumerate(arrivals):
-
-            # the line of code below costs $0.05 every time it is called!
-            #df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
-            df = pd.read_pickle("my_data.pkl")
+            #check for existing data first to reduce cost
+            data = Path("./flights/"+origin["IATA Code"].strip()+"_"+arrival+".pkl")
+            if data.exists():
+                df = pd.read_pickle(data)
+                print("Data exists, reading pickle file")
+            else:
+                # the line of code below costs $0.05 every time it is called, per page!
+                print("Fetching data from AeroAPI in 10 seconds...")
+                time.sleep(10)
+                df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
+            # Below line for testing
+            #df = pd.read_pickle("my_data.pkl")
+            #print(df)
             print(arrival)
             #print(airlines[i])
+            # iterate through this arrival airport's airlines
             for key, value in airlines[i].items():
+                # for each airline, calculate its frequency to that arrival airport
                 equipfreq = calculate_equip_freq(df, key)
                 #print(equipfreq)
+                # iterate through each type of equipment for the given airline
                 for e, fre in equipfreq.items():
+                    # generate an alldest row and append to list
                     alldest_row["origin"] = origin["IATA Code"].strip()
                     alldest_row["destination"] = arrival
                     alldest_row["dest_freq"] = arrival_freqs[i]
@@ -112,3 +127,4 @@ def build_alldest_df():
     return alldest_df
 
 outdf = build_alldest_df()
+outdf.to_csv('ATL_test_alldest.csv')
