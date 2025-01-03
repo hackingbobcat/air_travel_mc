@@ -1,6 +1,6 @@
-import pandas as pd
 from pathlib import Path
 from numpy.polynomial import Polynomial
+import json
 
 def read_fuel_file(filename: Path) -> list:
     filehandler = Path(filename)
@@ -16,20 +16,22 @@ for i,line in enumerate(lines):
         xs = [int(field) for field in fields if field != "Aircraft"]
     else:
         fuelfit = {}
+        # Lose the newlines
         line = line.rsplit("\n")
         fields = line[0].split(",")
+        # grab the aircraft type designator
         aircraft = fields[0]
         ys = [int(field) for field in fields[1:] if field !=""]
-        #print(ys)
         fuelfit["aircraft"] = aircraft
         # different aircraft have different ranges, only use the ranges appropriate for each aircraft type
         xs_trimmed = xs[0:len(ys)]
-        #print(xs_trimmed)
         # fit a line to the fuel burn data from each row
         polyfit = Polynomial.fit(xs_trimmed, ys, 1)
         # make a nice list of the coefficients
         coefs = polyfit.convert().coef.tolist()
-        fuelfit["coefs"] = [coef for coef in coefs]
+        fuelfit["coefs"] = coefs
         all_fuelburn.append(fuelfit)
 
-print(all_fuelburn)
+
+with open("./flights/fuelburn.json", 'w') as fout:
+    json.dump(all_fuelburn, fout)

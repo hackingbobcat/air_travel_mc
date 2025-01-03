@@ -1,17 +1,29 @@
 import pandas as pd
 from random import choices
-from precalculate import most_common_destinations, airlines_by_route
 from tqdm import tqdm
+import numpy as np
+import json
 
-number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01, 8:0.01, 9:0.007, 10:0.0063,11:0.0057,12:0.051,13:0.046, 14:0.0041, 15:0.0037,16:0.0033,
+number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01, 8:0.01, 9:0.007, 10:0.0063,11:0.0057,12:0.0051,13:0.0046, 14:0.0041, 15:0.0037,16:0.0033,
                    17: 0.003,18:0.0027,19:0.0024,20:0.0022,21:0.002, 22:0.0018,23:0.0016,24:0.0014,25:0.0013,26:0.0012,27: 0.0011,28:0.0009,29:0.0009,30:0.0008,31:0.0007}
 
 
 # these are taken from the ICAO carbon emissions calculator methodology v 13, Appendix A.
 passenger_load_factor = .791
 passenger_to_cargo_factor = 0.9335
-abreast_ratio = 1.5 # assuming 4 business/first class seats for every 6 economy class seats
+Yseat_factor = 1.5 # assuming 4 business/first class seats for every 6 economy class seats
 
+class Traveler():
+    def __init__(self, origin: str, traveler: int, num_trips: int, emissions: list):
+        self.origin = origin
+        self.num_trips = num_trips
+        self.traveler = traveler
+        self.emissions = emissions
+
+    def average_emissions(self) -> float:
+        average_emissions = np.mean(self.emissions)
+        return average_emissions
+    
 
 def sample_number_of_trips(number_flights_lookup: dict) -> int:
 
@@ -33,7 +45,7 @@ def sample_number_of_trips(number_flights_lookup: dict) -> int:
 
     # sample the number of trips distribution
     num_flights = choices(population=population, weights=weights)
-    return num_flights
+    return num_flights[0]
 
 def sample_departure_airport(departs: pd.DataFrame) -> str:
     
@@ -48,14 +60,14 @@ def sample_departure_airport(departs: pd.DataFrame) -> str:
     airport:  a string containing the IATA code of the sampled departure airport.
     """
     # make population and weights lists of top 50 departure cities
-    population = list(departs.keys())
-    weights = list(departs.values())
+    population = list(departs["IATA Code"])
+    weights = list(departs["Frequency"])
 
     # sample the departure airport distribution 
     depart_airport = choices(population=population, weights=weights)
-    return depart_airport
+    return depart_airport[0].strip()
 
-def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
+def pull_random_samples(departure_airport: str, alldest: pd.DataFrame, cabinclass: pd.DataFrame) -> dict:
     
     """
     Function to sample airline flight distributions, including the most common destination airports 
@@ -78,21 +90,22 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
     samples["depart"] = departure_airport
 
     # create dataframe containing only most common destination airports for sampled departure airport
-    destinations = alldest.loc[alldest["depart"]==departure_airport]
+    destinations = alldest.loc[alldest["origin"]==departure_airport]
 
     # deduplicate the destinations dataframe
-    destinations_dedup = destinations.drop_duplicates(subset=["arrive"])
+    destinations_dedup = destinations.drop_duplicates(subset=["destination"])
     
     # make population and weights lists of most frequent destination airports for the sampled departure airport
-    population = destinations_dedup["arrive"].to_list()
+    population = destinations_dedup["destination"].to_list()
     weights = destinations_dedup["dest_freq"].to_list()
 
     # sample the destination airport distribution and add to dictionary
-    arrive = choices(population=population, weights=weights)
+    arrive = choices(population=population, weights=weights)[0]
+    print(arrive)
     samples["destination"] = arrive
     
     # create dataframe containing only most common airlines for sampled route
-    airlines = destinations.loc[destinations["arrive"]==arrive]
+    airlines = destinations.loc[destinations["destination"]==arrive]
 
     # deduplicate the airlines dataframe
     airlines_dedup = airlines.drop_duplicates(subset=["airline"])
@@ -102,7 +115,7 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
     weights = airlines_dedup["airline_freq"].to_list()
 
      # sample the airline distribution and add to dictionary
-    airline = choices(population=population, weights=weights)
+    airline = choices(population=population, weights=weights)[0]
     samples["airline"] = airline
 
      # create dataframe containing only most common equipment for sampled airline and route
@@ -110,18 +123,30 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame) -> dict:
 
     # make population and weights lists of most frequent equipment for the sampled route and airline
     population = equip["equip"].to_list()
-    weights = equip["equip_freq"].to_list()
+    weights = equip["equipfreq"].to_list()
 
     # sample the equipment distribution and add to dictionary
-    aircraft = choices(population=population, weights=weights)
+    aircraft = choices(population=population, weights=weights)[0]
     samples["equip"] = aircraft
     
     # look up route distance and add to dictionary
     samples["distance"] = int(equip.loc[equip["equip"] == aircraft, "distance"].iloc[0])
 
+    # make weights for the cabins based on equipment
+    
+    bus_seats_filter = cabinclass[(cabinclass["airline"] == airline) & (cabinclass["equipment"] == aircraft)]
+    bus_seats = bus_seats_filter.iat[0,3]
+    weights = [bus_seats, 1-bus_seats]
+    #print(weights)
+    population = ["Business","Economy"]
+    
+    # sample the cabin distribution and add to dictionary
+    cabin = choices(population=population, weights=weights)[0]
+    samples["cabin"] = cabin
+
     return samples
 
-def calculate_emissions(inputs: dict, emissions_lookup: dict) -> float:
+def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.DataFrame) -> float:
 
     """
     Function to calculate total flight emmissions for a given Monte Carlo passenger.
@@ -134,21 +159,67 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict) -> float:
     Returns:
     
     """
-
-
-    return None
-
-def monte_carlo_loop(iterations: int) -> float:
-    departure_airport_df = pd.read_csv("./flights/dest_freq.csv")
+    # look up total fuel burn coefficients for aircraft type in question
+    fuelburn_coefs = emissions_lookup[inputs["equip"]]
+    # calculate total fuel burn based on trip distance
+    fuelburn = fuelburn_coefs[1] + inputs["distance"]*fuelburn_coefs[0]
+    total_seats_filter = cabinclass[(cabinclass["airline"] == inputs["airline"]) & (cabinclass["equipment"] == inputs["equip"])]
+    total_seats = int(total_seats_filter.iat[0,4])
+    seat_fraction = float(total_seats_filter.iat[0,3])
+    bus_seats = round(total_seats*seat_fraction,1)
     
-    #for i in range(iterations):
-    #    # define number of trips
-    #    trips = sample_number_of_trips(number_of_trips)
-    #    if trips !=0:
-    #        dept = sample_departure_airport()
-    #        for i in range(trips):
+    # calculate Yseat fraction for business and economy
+    Yseat_bus = bus_seats*Yseat_factor
+    Yseat_economy = (total_seats - bus_seats)
+    occupied_Yseat_bus = Yseat_bus * passenger_load_factor
+    occupied_Yseat_economy = Yseat_economy * passenger_load_factor
+    total_occupied_Yseat = occupied_Yseat_bus + occupied_Yseat_economy
+
+    if inputs["cabin"] == "Business":
+        factor = 1.5
+    else:
+        factor = 1
+    emissions = round(((fuelburn * passenger_to_cargo_factor * factor) / total_occupied_Yseat) * 3.16,2)
+
+    return emissions
+
+def monte_carlo_loop(iterations: int):
+
+    departure_airport_df = pd.read_csv("./flights/dest_freq_test.csv")
+    all_dest = pd.read_csv("ATL_test_alldest.csv")
+    cabinclass = pd.read_csv("cabinclasses.csv")
+    with open("./flights/fuelburn.json", 'r') as file:
+        emissions_lookup = json.load(file)
+    
+    # turn list of dicts into a single dict
+    emissions_coefs = {d['aircraft']:d['coefs'] for d in emissions_lookup}
+
+    all_travelers = []
+
+    # define zero trip data for populating Traveler object
+    zero_origin = "N/A"
+    zero_emissions = [0]
+    for i in range(iterations):
+        print("Traveler started...")
+        # define number of trips
+        trips = sample_number_of_trips(number_of_trips)
+        print(f"Traveler is taking {trips} trips...")
+        if trips == 0:
+            
+            traveler = Traveler(zero_origin, i, 0, zero_emissions)
+        else:
+            # all trips by a single traveler depart from the same origin airport
+            dept = sample_departure_airport(departure_airport_df)
+            emissions = []
+            for i in range(trips):
+                samples = pull_random_samples(dept,all_dest,cabinclass)
+                emissions.append(calculate_emissions(samples, emissions_coefs, cabinclass))
+            traveler = Traveler(samples["depart"], i, trips, emissions)
+
+        all_travelers.append(traveler)
+    print(f"Simulation complete with {iterations} iterations") 
 
 
     return None
 
-monte_carlo_loop(1)
+monte_carlo_loop(10)
