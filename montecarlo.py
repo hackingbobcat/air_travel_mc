@@ -21,8 +21,11 @@ class Traveler():
         self.emissions = emissions
 
     def average_emissions(self) -> float:
-        average_emissions = np.mean(self.emissions)
-        return average_emissions
+        return np.mean(self.emissions)
+        
+    
+    def sum_emissions(self) -> float:
+        return np.sum(self.emissions)
     
 
 def sample_number_of_trips(number_flights_lookup: dict) -> int:
@@ -162,7 +165,7 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
     # look up total fuel burn coefficients for aircraft type in question
     fuelburn_coefs = emissions_lookup[inputs["equip"]]
     # calculate total fuel burn based on trip distance
-    fuelburn = fuelburn_coefs[1] + inputs["distance"]*fuelburn_coefs[0]
+    fuelburn = fuelburn_coefs[0] + inputs["distance"]*fuelburn_coefs[1]
     total_seats_filter = cabinclass[(cabinclass["airline"] == inputs["airline"]) & (cabinclass["equipment"] == inputs["equip"])]
     total_seats = int(total_seats_filter.iat[0,4])
     seat_fraction = float(total_seats_filter.iat[0,3])
@@ -183,7 +186,7 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
 
     return emissions
 
-def monte_carlo_loop(iterations: int):
+def monte_carlo_loop(iterations: int)->list:
 
     departure_airport_df = pd.read_csv("./flights/dest_freq_test.csv")
     all_dest = pd.read_csv("ATL_test_alldest.csv")
@@ -215,11 +218,12 @@ def monte_carlo_loop(iterations: int):
                 samples = pull_random_samples(dept,all_dest,cabinclass)
                 emissions.append(calculate_emissions(samples, emissions_coefs, cabinclass))
             traveler = Traveler(samples["depart"], i, trips, emissions)
-
+            print(f"This traveler's total emissions were {traveler.sum_emissions()} kg")
+            print(f"Average emissions for this passenger's trips were {traveler.average_emissions()} kg")
         all_travelers.append(traveler)
     print(f"Simulation complete with {iterations} iterations") 
 
 
-    return None
+    return all_travelers
 
-monte_carlo_loop(10)
+results = monte_carlo_loop(10)

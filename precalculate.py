@@ -74,7 +74,7 @@ def build_alldest_df():
     
     alldest_list = []
     alldest_row = {}
-    with open("./flights/dest_freq_test.csv", 'r') as f:
+    with open("./flights/dest_freq.csv", 'r') as f:
         dict_reader = DictReader(f)
         list_of_airports = list(dict_reader)
     #print(list_of_airports)
@@ -104,27 +104,31 @@ def build_alldest_df():
             print(arrival)
             #print(airlines[i])
             # iterate through this arrival airport's airlines
-            for key, value in airlines[i].items():
-                # for each airline, calculate its frequency to that arrival airport
-                equipfreq = calculate_equip_freq(df, key)
-                #print(equipfreq)
-                # iterate through each type of equipment for the given airline
-                for e, fre in equipfreq.items():
-                    # generate an alldest row and append to list
-                    alldest_row["origin"] = origin["IATA Code"].strip()
-                    alldest_row["destination"] = arrival
-                    alldest_row["dest_freq"] = arrival_freqs[i]
-                    alldest_row["airline"] = key
-                    alldest_row["airline_freq"] = value
-                    alldest_row["equip"] = e
-                    alldest_row["equipfreq"] = fre
-                    alldest_row["distance"] = int(df.iloc[0]["distance"])
-                    #print(alldest_row)
-                    alldest_list.append(alldest_row)
-                    alldest_row = {}
+            if len(df) != 0:  # check to see if in fact there are no longer any nonstops between these airports
+                for key, value in airlines[i].items():
+                    # for each airline, calculate its frequency to that arrival airport
+                    equipfreq = calculate_equip_freq(df, key)
+                    #print(equipfreq)
+                    # iterate through each type of equipment for the given airline
+                    for e, fre in equipfreq.items():
+                        # generate an alldest row and append to list
+                        alldest_row["origin"] = origin["IATA Code"].strip()
+                        alldest_row["destination"] = arrival
+                        alldest_row["dest_freq"] = arrival_freqs[i]
+                        alldest_row["airline"] = key
+                        alldest_row["airline_freq"] = value
+                        alldest_row["equip"] = e
+                        alldest_row["equipfreq"] = fre
+                        alldest_row["distance"] = int(df.iloc[0]["distance"])
+                        #print(alldest_row)
+                        alldest_list.append(alldest_row)
+                        alldest_row = {}
+            else:
+                print(f"Found origin and destination with no flights: {origin["IATA Code"].strip()} to {arrival}")
+                continue
     alldest_df = pd.DataFrame(alldest_list)
     print(alldest_df)
     return alldest_df
 
 outdf = build_alldest_df()
-outdf.to_csv('ATL_test_alldest.csv')
+outdf.to_csv('./flights/full_alldest.csv')
