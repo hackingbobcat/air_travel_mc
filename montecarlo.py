@@ -3,6 +3,7 @@ from random import choices
 from tqdm import tqdm
 import numpy as np
 import json
+import visualizations
 
 number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01, 8:0.01, 9:0.007, 10:0.0063,11:0.0057,12:0.0051,13:0.0046, 14:0.0041, 15:0.0037,16:0.0033,
                    17: 0.003,18:0.0027,19:0.0024,20:0.0022,21:0.002, 22:0.0018,23:0.0016,24:0.0014,25:0.0013,26:0.0012,27: 0.0011,28:0.0009,29:0.0009,30:0.0008,31:0.0007}
@@ -14,9 +15,10 @@ passenger_to_cargo_factor = 0.9335
 Yseat_factor = 1.5 # assuming 4 business/first class seats for every 6 economy class seats
 
 class Traveler():
-    def __init__(self, origin: str, traveler: int, num_trips: int, emissions: list):
+    def __init__(self, origin: str, destlist: list, traveler: int, num_trips: int, emissions: list):
         self.origin = origin
         self.num_trips = num_trips
+        self.destlist = destlist
         self.traveler = traveler
         self.emissions = emissions
 
@@ -26,7 +28,8 @@ class Traveler():
     
     def sum_emissions(self) -> float:
         return np.sum(self.emissions)
-    
+
+
 
 def sample_number_of_trips(number_flights_lookup: dict) -> int:
 
@@ -104,7 +107,7 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame, cabinclas
 
     # sample the destination airport distribution and add to dictionary
     arrive = choices(population=population, weights=weights)[0]
-    print(arrive)
+    #print(arrive)
     samples["destination"] = arrive
     
     # create dataframe containing only most common airlines for sampled route
@@ -138,6 +141,7 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame, cabinclas
     # make weights for the cabins based on equipment
     
     bus_seats_filter = cabinclass[(cabinclass["airline"] == airline) & (cabinclass["equipment"] == aircraft)]
+    #print(bus_seats_filter)
     bus_seats = bus_seats_filter.iat[0,3]
     weights = [bus_seats, 1-bus_seats]
     #print(weights)
@@ -188,8 +192,8 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
 
 def monte_carlo_loop(iterations: int)->list:
 
-    departure_airport_df = pd.read_csv("./flights/dest_freq_test.csv")
-    all_dest = pd.read_csv("ATL_test_alldest.csv")
+    departure_airport_df = pd.read_csv("./flights/dest_freq.csv")
+    all_dest = pd.read_csv("./flights/full_alldest.csv")
     cabinclass = pd.read_csv("cabinclasses.csv")
     with open("./flights/fuelburn.json", 'r') as file:
         emissions_lookup = json.load(file)
@@ -202,28 +206,37 @@ def monte_carlo_loop(iterations: int)->list:
     # define zero trip data for populating Traveler object
     zero_origin = "N/A"
     zero_emissions = [0]
-    for i in range(iterations):
-        print("Traveler started...")
+    for i in tqdm(range(iterations)):
+        #print("Traveler started...")
         # define number of trips
         trips = sample_number_of_trips(number_of_trips)
-        print(f"Traveler is taking {trips} trips...")
+        #print(f"Traveler is taking {trips} trips...")
         if trips == 0:
             
-            traveler = Traveler(zero_origin, i, 0, zero_emissions)
+            traveler = Traveler(zero_origin, i, 0, zero_emissions,[])
         else:
             # all trips by a single traveler depart from the same origin airport
             dept = sample_departure_airport(departure_airport_df)
+            #print("Traveler departing from " + dept)
             emissions = []
+            destlist = []
             for i in range(trips):
+                # sample all the distributions
                 samples = pull_random_samples(dept,all_dest,cabinclass)
+                destlist.append(samples["destination"])
+                # and calculate the total emissions for all trips for this traveler
                 emissions.append(calculate_emissions(samples, emissions_coefs, cabinclass))
-            traveler = Traveler(samples["depart"], i, trips, emissions)
-            print(f"This traveler's total emissions were {traveler.sum_emissions()} kg")
-            print(f"Average emissions for this passenger's trips were {traveler.average_emissions()} kg")
+            traveler = Traveler(samples["depart"], destlist, i, trips, emissions)
+            #print(f"This traveler's total emissions were {traveler.sum_emissions()} kg")
+            #print(f"Average emissions for this passenger's trips were {traveler.average_emissions()} kg")
         all_travelers.append(traveler)
     print(f"Simulation complete with {iterations} iterations") 
 
 
     return all_travelers
 
-results = monte_carlo_loop(10)
+results = monte_carlo_loop(1000)
+emit = []
+for result in results:
+    emit.append(result.sum_emissions())
+visualizations.plot_emm_histogram(emit)
