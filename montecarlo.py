@@ -235,7 +235,7 @@ def monte_carlo_loop(iterations: int)->list:
 
     return all_travelers
 
-results = monte_carlo_loop(1000)
+results = monte_carlo_loop(500)
 emit = []
 for result in results:
     emit.append(result.sum_emissions())
