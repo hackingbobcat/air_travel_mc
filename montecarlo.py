@@ -5,6 +5,7 @@ import numpy as np
 import json
 import visualizations
 
+
 number_of_trips = {0:0.52, 1:0.11, 2:0.1, 3:0.06, 4:0.05,5:0.02, 6:0.03, 7:0.01, 8:0.01, 9:0.007, 10:0.0063,11:0.0057,12:0.0051,13:0.0046, 14:0.0041, 15:0.0037,16:0.0033,
                    17: 0.003,18:0.0027,19:0.0024,20:0.0022,21:0.002, 22:0.0018,23:0.0016,24:0.0014,25:0.0013,26:0.0012,27: 0.0011,28:0.0009,29:0.0009,30:0.0008,31:0.0007}
 
@@ -28,7 +29,15 @@ class Traveler():
     
     def sum_emissions(self) -> float:
         return np.sum(self.emissions)
-
+    
+    def make_route_lists(self) -> tuple:
+        org = []
+        arr = []
+        if len(self.destlist) > 0:
+            for dest in self.destlist:
+                org.append(self.origin)
+                arr.append(dest)
+        return (org, arr)
 
 
 def sample_number_of_trips(number_flights_lookup: dict) -> int:
@@ -164,6 +173,7 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
     
 
     Returns:
+    a float of the emissions in kg for the flight described in the inputs dictionary
     
     """
     # look up total fuel burn coefficients for aircraft type in question
@@ -186,7 +196,8 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
         factor = 1.5
     else:
         factor = 1
-    emissions = round(((fuelburn * passenger_to_cargo_factor * factor) / total_occupied_Yseat) * 3.16,2)
+    # this assumes all trips are round-trips.  If not, adjust first factor of 2
+    emissions = round((2*(fuelburn * passenger_to_cargo_factor * factor) / total_occupied_Yseat) * 3.16,2)
 
     return emissions
 
@@ -213,7 +224,7 @@ def monte_carlo_loop(iterations: int)->list:
         #print(f"Traveler is taking {trips} trips...")
         if trips == 0:
             
-            traveler = Traveler(zero_origin, i, 0, zero_emissions,[])
+            traveler = Traveler(zero_origin, [], i, 0, zero_emissions)
         else:
             # all trips by a single traveler depart from the same origin airport
             dept = sample_departure_airport(departure_airport_df)
@@ -235,8 +246,25 @@ def monte_carlo_loop(iterations: int)->list:
 
     return all_travelers
 
-results = monte_carlo_loop(500)
+# run the Montel Carlo loop and generate results
+results = monte_carlo_loop(1000)
 emit = []
+flight_org = []
+flight_dest = []
 for result in results:
+    # calculate total emissions for each traveler
     emit.append(result.sum_emissions())
-visualizations.plot_emm_histogram(emit)
+    (org,arr) = result.make_route_lists()
+    for i, apt in enumerate(org):
+        flight_org.append(apt)
+        flight_dest.append(arr[i])
+#print(len(flight_org))
+#print(len(flight_dest))
+meanemm =np.mean(emit)
+medianemm = np.median(emit)
+sdemm = np.std(emit)
+print(meanemm,medianemm,sdemm)
+flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
+#print(flightroutes)
+#visualizations.plot_emm_histogram(emit)
+visualizations.viz_routes(flightroutes)
