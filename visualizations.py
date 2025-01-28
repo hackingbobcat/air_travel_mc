@@ -13,7 +13,8 @@ import geopandas as gpd
 from shapely.geometry import LineString
 
 from scipy import stats
-from scipy.optimize import minimize
+#from scipy.optimize import minimize
+from datetime import datetime
 
 colors = {
     'background': '#111111',
@@ -66,6 +67,44 @@ def plot_emm_histogram(emissions: list) -> None:
     fig = ax.get_figure()
     fig.savefig('histo.png')  
     return None
+
+def plot_emm_by_origin(trips:pd.DataFrame) -> None:
+    median_emm_by_origin = trips.groupby("origin").median().reset_index()
+    median_emm_by_origin.rename(columns={'origin': 'origin', 'emissions': 'median_emissions'}, inplace=True)
+    median_emm_by_origin = median_emm_by_origin.sort_values(by="median_emissions").reset_index(drop=True)
+    median_emm_by_origin["median_group"] = (median_emm_by_origin.index.values//5)
+    num_groups = median_emm_by_origin["median_group"].unique().tolist()
+    markers = ["o","x","+","^","D"]
+    colors = cmx.get_cmap('Dark2').colors
+
+    #print(median_emm_by_origin)
+    combined_df = trips.merge(median_emm_by_origin, how='left',on='origin')
+    #print(combined_df)
+    df = combined_df.sort_values(['median_group','origin']).reset_index(drop=True)
+    ax = sns.displot(data=df, x="emissions",hue="origin", col="median_group", col_wrap=5, 
+                     log_scale=(False,False), legend=True, kind="ecdf", facet_kws={"legend_out":False}, height=3, aspect=0.7)
+    # unique series of origin airports
+    
+    ser_vals = pd.Series(combined_df['origin'].sort_values().unique())
+    for axis in ax.axes.flatten():
+        axis.set_title("")
+    for axes, (i, d) in zip(ax.axes.ravel(), df.groupby(['median_group'])):
+        handles = ax.legend.legend_handles
+        labels = ax.legend.get_texts()
+        #labels = g.legend.
+        #print(handles)
+        #for i, t in enumerate(labels):
+        #    print(t.get_text())
+        #print(labels)
+        # SUBSET MASTER SERIES OF serial
+        vals = ser_vals[ser_vals.isin(d['origin'].unique())]
+        print(vals)    
+        idx = vals.index.tolist()
+        #print(idx)
+        if len(idx) > 0:
+            axes.legend(handles = [handles[i] for i in idx], 
+                   labels = vals.tolist())
+    plt.show()
 
 def viz_routes(trips: pd.DataFrame) -> None:
     """
@@ -135,7 +174,7 @@ def viz_routes(trips: pd.DataFrame) -> None:
                 type = 'scattergeo',
                 locationmode = 'USA-states',
                 lon = [float(aux_origin.iloc[0]["Longitude"]), float(aux_destin.iloc[0]["Longitude"])],
-                lat = [float(aux_origin.iloc[0]["Latitude"]), float(aux_destin.iloc[0]["Latitude"]) ],
+                lat = [float(aux_origin.iloc[0]["Latitude"]), float(aux_destin.iloc[0]["Latitude"])],
                 mode = 'lines',
                 hoverinfo = 'skip',
                 line = dict(

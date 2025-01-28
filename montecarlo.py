@@ -23,14 +23,20 @@ class Traveler():
         self.traveler = traveler
         self.emissions = emissions
 
+    def return_emissions(self) -> list:
+        return self.emissions
+
     def average_emissions(self) -> float:
-        return np.mean(self.emissions)
-        
+        return np.mean(self.emissions)    
     
     def sum_emissions(self) -> float:
         return np.sum(self.emissions)
     
+    def ret_origin(self) -> str:
+        return self.origin
+
     def make_route_lists(self) -> tuple:
+        # make tuples of origin and destination for each flight within a Traveler object
         org = []
         arr = []
         if len(self.destlist) > 0:
@@ -245,26 +251,39 @@ def monte_carlo_loop(iterations: int)->list:
 
 
     return all_travelers
+# iterations of the simulation to run
 
-# run the Montel Carlo loop and generate results
+
+# run the Monte Carlo loop and generate results
 results = monte_carlo_loop(1000)
 emit = []
+#mean_emit = []
+origins = []
 flight_org = []
 flight_dest = []
+flight_emm = []
 for result in results:
     # calculate total emissions for each traveler
+    origins.append(result.ret_origin())
     emit.append(result.sum_emissions())
+    #mean_emit.append(result.average_emissions())
     (org,arr) = result.make_route_lists()
+    emissions_for_flight = result.return_emissions()
     for i, apt in enumerate(org):
         flight_org.append(apt)
         flight_dest.append(arr[i])
-#print(len(flight_org))
-#print(len(flight_dest))
+        flight_emm.append(emissions_for_flight[i])
 meanemm =np.mean(emit)
 medianemm = np.median(emit)
 sdemm = np.std(emit)
 print(meanemm,medianemm,sdemm)
 flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
-#print(flightroutes)
+origin_emm = pd.DataFrame(data={'origin': flight_org, 'emissions': flight_emm})
+# find rows in origin_emm with zero emissions - these are Travelers with no trips
+index_names = origin_emm[ origin_emm['emissions'] == 0 ].index 
+# drop the identified rows
+origin_emm.drop(index_names, inplace = True)
+#origin_emm.to_csv("originemm.csv")    
+visualizations.plot_emm_by_origin(origin_emm)
 #visualizations.plot_emm_histogram(emit)
-visualizations.viz_routes(flightroutes)
+#visualizations.viz_routes(flightroutes)
