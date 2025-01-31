@@ -72,39 +72,48 @@ def plot_emm_by_origin(trips:pd.DataFrame) -> None:
     median_emm_by_origin = trips.groupby("origin").median().reset_index()
     median_emm_by_origin.rename(columns={'origin': 'origin', 'emissions': 'median_emissions'}, inplace=True)
     median_emm_by_origin = median_emm_by_origin.sort_values(by="median_emissions").reset_index(drop=True)
+    # create 10 sets of median emissions groups
     median_emm_by_origin["median_group"] = (median_emm_by_origin.index.values//5)
     num_groups = median_emm_by_origin["median_group"].unique().tolist()
     markers = ["o","x","+","^","D"]
     colors = cmx.get_cmap('Dark2').colors
-
+    palette = ['r','m','g','c','b']
     #print(median_emm_by_origin)
     combined_df = trips.merge(median_emm_by_origin, how='left',on='origin')
     #print(combined_df)
+    # create ordered dataframe that is sorted alphabetically by origin
+    origins_per_median_grp = combined_df.drop_duplicates(subset=["origin","median_group"]).sort_values(["median_group","origin"])
+    origins_per_median_grp = origins_per_median_grp.drop(columns=["emissions", "median_emissions"]).reset_index(drop=True)
+    origins_per_median_grp["origin_pos"] = (origins_per_median_grp.index.values % 5)
+    print(origins_per_median_grp)
     df = combined_df.sort_values(['median_group','origin']).reset_index(drop=True)
-    ax = sns.displot(data=df, x="emissions",hue="origin", col="median_group", col_wrap=5, 
-                     log_scale=(False,False), legend=True, kind="ecdf", facet_kws={"legend_out":False}, height=3, aspect=0.7)
+    df = df.merge(origins_per_median_grp, how="left", on=["origin","median_group"])
+    print(df.head(10))
+    ax = sns.displot(data=df, x="emissions",hue="origin", col="median_group", palette=palette, col_wrap=5, 
+                     log_scale=(False,False), legend=True, facet_kws={"legend_out":False},
+                     kind="ecdf", height=3, aspect=0.7)
+    ax.set_axis_labels("Trip Emissions (kg)", "Cumulative proportion")
     # unique series of origin airports
-    
-    ser_vals = pd.Series(combined_df['origin'].sort_values().unique())
+    ser_vals = pd.Series(df['origin'].unique())
     for axis in ax.axes.flatten():
         axis.set_title("")
+        axis.set_xticks([500,1000,1500])
+        axis.set_xticks([250,750,1250], minor=True)
+        axis.set_xbound(lower=0,upper=1500)
     for axes, (i, d) in zip(ax.axes.ravel(), df.groupby(['median_group'])):
+        # this is the overall legend for the figure, not displayed, but need attributes
         handles = ax.legend.legend_handles
+        # labels for the overall legend
         labels = ax.legend.get_texts()
-        #labels = g.legend.
-        #print(handles)
-        #for i, t in enumerate(labels):
-        #    print(t.get_text())
-        #print(labels)
         # SUBSET MASTER SERIES OF serial
         vals = ser_vals[ser_vals.isin(d['origin'].unique())]
-        print(vals)    
         idx = vals.index.tolist()
-        #print(idx)
         if len(idx) > 0:
             axes.legend(handles = [handles[i] for i in idx], 
-                   labels = vals.tolist())
+                   labels = vals.tolist(), loc="lower right")
+    
     plt.show()
+    ax.savefig('emissions_by_origin.png')  
 
 def viz_routes(trips: pd.DataFrame) -> None:
     """

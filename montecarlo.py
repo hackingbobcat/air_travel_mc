@@ -255,7 +255,7 @@ def monte_carlo_loop(iterations: int)->list:
 
 
 # run the Monte Carlo loop and generate results
-results = monte_carlo_loop(1000)
+results = monte_carlo_loop(10000)
 emit = []
 #mean_emit = []
 origins = []
