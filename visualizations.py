@@ -69,14 +69,21 @@ def plot_emm_histogram(emissions: list) -> None:
     return None
 
 def plot_emm_by_origin(trips:pd.DataFrame) -> None:
+    """
+    Plots and saves plot of carbon dioxide emissions by origin airport following a Monte Carlo simulation.
+
+    Parameters:
+    trips: a pandas dataframe containing emissions data by trip, extracted from Traveler objects
+
+    Returns: none
+    
+    """
     median_emm_by_origin = trips.groupby("origin").median().reset_index()
     median_emm_by_origin.rename(columns={'origin': 'origin', 'emissions': 'median_emissions'}, inplace=True)
     median_emm_by_origin = median_emm_by_origin.sort_values(by="median_emissions").reset_index(drop=True)
     # create 10 sets of median emissions groups
     median_emm_by_origin["median_group"] = (median_emm_by_origin.index.values//5)
     num_groups = median_emm_by_origin["median_group"].unique().tolist()
-    markers = ["o","x","+","^","D"]
-    colors = cmx.get_cmap('Dark2').colors
     palette = ['r','m','g','c','b']
     #print(median_emm_by_origin)
     combined_df = trips.merge(median_emm_by_origin, how='left',on='origin')
@@ -92,7 +99,7 @@ def plot_emm_by_origin(trips:pd.DataFrame) -> None:
     ax = sns.displot(data=df, x="emissions",hue="origin", col="median_group", palette=palette, col_wrap=5, 
                      log_scale=(False,False), legend=True, facet_kws={"legend_out":False},
                      kind="ecdf", height=3, aspect=0.7)
-    ax.set_axis_labels("Trip Emissions (kg)", "Cumulative proportion")
+    ax.set_axis_labels("Round-trip Emissions (kg)", "Cumulative proportion")
     # unique series of origin airports
     ser_vals = pd.Series(df['origin'].unique())
     for axis in ax.axes.flatten():
@@ -114,6 +121,28 @@ def plot_emm_by_origin(trips:pd.DataFrame) -> None:
     
     plt.show()
     ax.savefig('emissions_by_origin.png')  
+
+def plot_emm_by_airline(trips: pd.DataFrame) -> None:
+    """
+        Plots and saves plot of carbon dioxide emissions by airline following a Monte Carlo simulation.
+
+        Parameters:
+        trips: a pandas dataframe containing emissions data by trip, extracted from Traveler objects
+
+        Returns: none
+        
+    """
+
+    df = trips.sort_values(by="airline").reset_index(drop=True)
+    ax = sns.displot(data=df, x="emissions", hue="airline",
+                     log_scale=(False,False), legend=True, facet_kws={"legend_out":False},
+                     kind="kde", multiple="stack", palette="gist_rainbow", cut=0)
+    ax.set_axis_labels("Round-trip Emissions (kg)", "Probability density")
+    ax.savefig('emissions_by_airline.png')  
+    plt.show()
+    
+    return None
+
 
 def viz_routes(trips: pd.DataFrame) -> None:
     """
