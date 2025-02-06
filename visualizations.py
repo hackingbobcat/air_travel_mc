@@ -255,3 +255,32 @@ def viz_routes(trips: pd.DataFrame) -> None:
     fig.write_image("routemap.png")
     return None
 
+def plot_trips_per_traveler(number_of_trips: dict) -> None:
+    """
+    plots a histogram of the frequency of the number of trips per traveler used in the 
+    Monte Carlo simulation.
+
+    Parameters:
+    number_of_trips: a dictionaryu containing the number of trips per traveler as the key and
+    the frequency of this number of trips as the value
+
+    Returns: none
+    """
+    trips_array =pd.DataFrame(list(number_of_trips.items()), columns=["Number of trips","Frequency"])
+    trips_array = trips_array.apply(pd.to_numeric)
+    print(trips_array.dtypes)
+    ax = sns.barplot(trips_array, x="Number of trips",y = "Frequency",errorbar=None, gap=0)
+    ax.set(xlabel='Number of trips per traveler',
+       ylabel='Probability')
+    ax.set_xticks([0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30])
+    ax.set_xticks([1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31], minor=True)
+    ax.set_yticks([0.05,0.15,0.25,0.35,0.45],minor=True)
+    
+    subset = trips_array.loc[trips_array["Number of trips"]>=20]
+    print(subset)
+    axins = ax.inset_axes([0.6,0.4,0.3,0.3],xlim=(20, 31), ylim=(0,0.003))
+    axins.bar(trips_array["Number of trips"],trips_array["Frequency"])
+    ax.indicate_inset_zoom(axins, edgecolor="black")
+    plt.show()
+
+    return None

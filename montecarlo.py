@@ -262,7 +262,7 @@ def monte_carlo_loop(iterations: int)->list:
 
 
 # run the Monte Carlo loop and generate results
-results = monte_carlo_loop(10000)
+results = monte_carlo_loop(1000)
 emit = []
 #mean_emit = []
 origins = []
@@ -298,4 +298,5 @@ origin_emm.drop(index_names, inplace = True)
 #visualizations.plot_emm_by_origin(origin_emm)
 #visualizations.plot_emm_by_airline(airline_emm)
 #visualizations.plot_emm_histogram(emit)
-visualizations.viz_routes(flightroutes)
+#visualizations.viz_routes(flightroutes)
+visualizations.plot_trips_per_traveler(number_of_trips)
