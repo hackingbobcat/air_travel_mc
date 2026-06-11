@@ -60,19 +60,28 @@ def plot_emm_histogram(emissions: list) -> None:
     testres = stats.kstest(only_fliers, 'expon', args=(ae, loce))
     #print(testres)
     sns.set_theme(style="white",rc={'figure.figsize':(11.7,8.27)})
-    ax = sns.histplot(data=only_fliers, binwidth=100, binrange=(0,6000), stat="probability", color="black")
+    binwidth = 100
+    binrange = (0, 6000)
+    ax = sns.histplot(data=only_fliers, binwidth=binwidth, binrange=binrange, stat="probability", color="black")
     ax.set(xlabel='Emissions per traveler (kg)',
        ylabel='Probability')
-    #xmin, xmax = ax.get_xlim()
-    #x = np.linspace(xmin, xmax, 100)
-    #fitdist = stats.expon.pdf(x, ae, loce)
-    #x_plot = np.arange(0, 6000,100)
-    #ax.plot(x, fitdist,color="black",
-    #linewidth=2,
-    #label='Fit result',
-    #)
-    axins = ax.inset_axes([0.6,0.4,0.4,0.3],xlim=(2000, 6000), ylim=(0,0.005))
-    axins.hist(only_fliers,bins=30, density=True)
+
+    # Zoom inset over the heavy-flyer tail. Render the inset with the same bars
+    # as the main plot (probability stat, 100-kg bins) so it's a true zoom, then
+    # rescale the y-axis to the largest probability inside the visible window so
+    # the small-probability bars are actually legible.
+    tail_lo, tail_hi = 2000, 6000
+    axins = ax.inset_axes([0.6, 0.4, 0.4, 0.3])
+    sns.histplot(data=only_fliers, binwidth=binwidth, binrange=binrange, stat="probability", color="black", ax=axins)
+    axins.set_xlim(tail_lo, tail_hi)
+    bin_edges = np.arange(binrange[0], binrange[1] + binwidth, binwidth)
+    counts, _ = np.histogram(only_fliers, bins=bin_edges)
+    probs = counts / counts.sum() if counts.sum() else counts.astype(float)
+    visible_mask = (bin_edges[:-1] >= tail_lo) & (bin_edges[:-1] < tail_hi)
+    visible_max = probs[visible_mask].max(initial=0.0)
+    axins.set_ylim(0, max(visible_max * 1.15, 1e-4))
+    axins.set_xlabel('')
+    axins.set_ylabel('')
     ax.indicate_inset_zoom(axins, edgecolor="black")
     plt.show()
     fig = ax.get_figure()
