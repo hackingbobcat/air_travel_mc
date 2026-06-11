@@ -307,8 +307,8 @@ index_names = origin_emm[ origin_emm['emissions'] == 0 ].index
 # drop the identified rows
 origin_emm.drop(index_names, inplace = True)
 #origin_emm.to_csv("originemm.csv")    
-visualizations.plot_emm_by_origin(origin_emm)
-visualizations.plot_emm_by_airline(airline_emm)
-visualizations.plot_emm_histogram(emit)
+#visualizations.plot_emm_by_origin(origin_emm)
+#visualizations.plot_emm_by_airline(airline_emm)
+#visualizations.plot_emm_histogram(emit)
 visualizations.viz_routes(flightroutes)
-visualizations.plot_trips_per_traveler(number_of_trips)
+#visualizations.plot_trips_per_traveler(number_of_trips)
