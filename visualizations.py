@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import seaborn as sns
 import plotly.offline as py
@@ -15,6 +17,11 @@ from shapely.geometry import LineString
 from scipy import stats
 #from scipy.optimize import minimize
 from datetime import datetime
+
+# All generated plots land in out/ (gitignored). Created on import so callers
+# don't have to think about it.
+OUT_DIR = Path(__file__).parent / "out"
+OUT_DIR.mkdir(exist_ok=True)
 
 colors = {
     'background': '#111111',
@@ -69,7 +76,7 @@ def plot_emm_histogram(emissions: list) -> None:
     ax.indicate_inset_zoom(axins, edgecolor="black")
     plt.show()
     fig = ax.get_figure()
-    fig.savefig('histo.png')  
+    fig.savefig(OUT_DIR / 'histo.png')
     return None
 
 def plot_emm_by_origin(trips:pd.DataFrame) -> None:
@@ -124,7 +131,7 @@ def plot_emm_by_origin(trips:pd.DataFrame) -> None:
                    labels = vals.tolist(), loc="lower right")
     
     plt.show()
-    ax.savefig('emissions_by_origin.png')  
+    ax.savefig(OUT_DIR / 'emissions_by_origin.png')
 
 def plot_emm_by_airline(trips: pd.DataFrame) -> None:
     """
@@ -142,7 +149,7 @@ def plot_emm_by_airline(trips: pd.DataFrame) -> None:
                      log_scale=(False,False), legend=True, facet_kws={"legend_out":False},
                      kind="kde", multiple="stack", palette="gist_rainbow", cut=0)
     ax.set_axis_labels("Round-trip Emissions (kg)", "Probability density")
-    ax.savefig('emissions_by_airline.png')  
+    ax.savefig(OUT_DIR / 'emissions_by_airline.png')
     plt.show()
     
     return None
@@ -259,7 +266,7 @@ def viz_routes(trips: pd.DataFrame) -> None:
     #print(flight_paths[0])
     fig = go.Figure(data=flight_paths+airportspy, layout=layout)
     fig.show()
-    fig.write_image("routemap.png")
+    #fig.write_image(OUT_DIR / "routemap.png")
     return None
 
 def plot_trips_per_traveler(number_of_trips: dict) -> None:
