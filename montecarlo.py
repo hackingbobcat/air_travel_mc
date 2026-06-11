@@ -228,29 +228,25 @@ def monte_carlo_loop(iterations: int)->list:
     # define zero trip data for populating Traveler object when no trips selected
     zero_origin = "N/A"
     zero_emissions = [0]
-    for i in tqdm(range(iterations)):
-        #print("Traveler started...")
+    for traveler_idx in tqdm(range(iterations)):
         # define number of trips
         trips = sample_number_of_trips(number_of_trips)
-        #print(f"Traveler is taking {trips} trips...")
         if trips == 0:
-            
-            traveler = Traveler(zero_origin, [], [], i, 0, zero_emissions)
+            traveler = Traveler(zero_origin, [], [], traveler_idx, 0, zero_emissions)
         else:
             # all trips by a single traveler depart from the same origin airport
             dept = sample_departure_airport(departure_airport_df)
-            #print("Traveler departing from " + dept)
             emissions = []
             destlist = []
             airline_list = []
-            for i in range(trips):
+            for _ in range(trips):
                 # for each trip for this traveler, sample all the distributions
                 samples = pull_random_samples(dept,all_dest,cabinclass)
                 destlist.append(samples["destination"])
                 airline_list.append(samples["airline"])
                 # and calculate the total emissions for all trips for this traveler
                 emissions.append(calculate_emissions(samples, emissions_coefs, cabinclass))
-            traveler = Traveler(samples["depart"], destlist, airline_list, i, trips, emissions)
+            traveler = Traveler(samples["depart"], destlist, airline_list, traveler_idx, trips, emissions)
             #print(f"This traveler's total emissions were {traveler.sum_emissions()} kg")
             #print(f"Average emissions for this passenger's trips were {traveler.average_emissions()} kg")
         all_travelers.append(traveler)
@@ -284,9 +280,8 @@ for result in results:
         flight_emm.append(emissions_for_flight[i])
         flight_airline.append(airlines_for_flight[i])
 meanemm =np.mean(emit)
-medianemm = np.median(emit)
 sdemm = np.std(emit)
-print(meanemm,medianemm,sdemm)
+print(meanemm,sdemm)
 flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
 origin_emm = pd.DataFrame(data={'origin': flight_org, 'emissions': flight_emm})
 airline_emm = pd.DataFrame(data={'airline':flight_airline, 'emissions':flight_emm})
@@ -297,6 +292,6 @@ origin_emm.drop(index_names, inplace = True)
 #origin_emm.to_csv("originemm.csv")    
 #visualizations.plot_emm_by_origin(origin_emm)
 #visualizations.plot_emm_by_airline(airline_emm)
-#visualizations.plot_emm_histogram(emit)
+visualizations.plot_emm_histogram(emit)
 #visualizations.viz_routes(flightroutes)
-visualizations.plot_trips_per_traveler(number_of_trips)
+#visualizations.plot_trips_per_traveler(number_of_trips)

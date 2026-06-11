@@ -22,8 +22,13 @@ def most_common_destinations(departure:str, state:str) -> dict:
 
     """
     filename = "./flights/"+state+".csv"
-    df = pd.read_csv(filename)
+    try:
+        df = pd.read_csv(filename)
+    except pd.errors.ParserError:
+        raise RuntimeError("Parser error")
     df2 = df.loc[df["ORIGIN"]==departure]
+    if df2.empty:
+        raise ValueError("Origin airport not found!")
     # Top 40 destinations usually capture ~80% of total flights
     freqs = df2["DEST"].value_counts().nlargest(40)
     # Convert to percentages
@@ -42,19 +47,24 @@ def airlines_by_route(departure:str, state:str, arrivals:list) -> list:
     arrivals:  list containing the IATA codes for the most common destination airports from the given origin airport
 
     Returns:
-    pandas DataFrame containing the normalized frequency of each airline flying the given route.  Frequencies add to 100%.
+    list of dicts (one per arrival) of the normalized frequency of each airline flying that route.  Frequencies add to 100%.
+
+    Exceptions:
+    FileNotFoundError: no routes file exists for the given state.
+    ValueError: departure or arrival airport is not present in the routes file for that state.
     """
     filename = "./flights/"+state+".csv"
     df = pd.read_csv(filename)
     freqs = []
+    if df[df["ORIGIN"]==departure].empty:
+        raise ValueError(f"Invalid departure airport {departure!r} for state {state!r}.")
     for arrival in arrivals:
-
+        if df[df["DEST"]==arrival].empty:
+            raise ValueError(f"Invalid arrival airport {arrival!r} for departure {departure!r}.")
         airlines = df[(df["ORIGIN"]==departure) & (df["DEST"]==arrival)]
         freq = round(airlines["OP_UNIQUE_CARRIER"].value_counts(normalize=True),3).to_dict()
-        #print(freq)
         freqs.append(freq)
 
-    #print(airlines_routes)
     return freqs
 
 def build_alldest_df():
@@ -94,9 +104,9 @@ def build_alldest_df():
                 df = pd.read_pickle(data)
                 print("Data exists, reading pickle file")
             else:
-                # the line of code below costs $0.05 every time it is called, per page!
                 print("Fetching data from AeroAPI in 10 seconds...")
                 time.sleep(10)
+                # the line of code below costs $0.05 every time it is called, per page!
                 df = retrieve_equipment(origin["IATA Code"].strip(),arrival)
             # Below line for testing
             #df = pd.read_pickle("my_data.pkl")
@@ -130,5 +140,5 @@ def build_alldest_df():
     print(alldest_df)
     return alldest_df
 
-outdf = build_alldest_df()
-outdf.to_csv('./flights/full_alldest.csv')
+#outdf = build_alldest_df()
+#outdf.to_csv('./flights/full_alldest.csv')

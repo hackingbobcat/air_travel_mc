@@ -49,12 +49,13 @@ def plot_emm_histogram(emissions: list) -> None:
     #              )
     
     ae, loce = stats.expon.fit(only_fliers)
-    print(ae, loce)
+    #print(ae, loce)
     testres = stats.kstest(only_fliers, 'expon', args=(ae, loce))
-    print(testres)
-    ax = sns.histplot(data=only_fliers, binwidth=100, binrange=(0,6000), stat="density",kde=True)
+    #print(testres)
+    sns.set_theme(style="white",rc={'figure.figsize':(11.7,8.27)})
+    ax = sns.histplot(data=only_fliers, binwidth=100, binrange=(0,6000), stat="probability", color="black")
     ax.set(xlabel='Emissions per traveler (kg)',
-       ylabel='Probability density')
+       ylabel='Probability')
     #xmin, xmax = ax.get_xlim()
     #x = np.linspace(xmin, xmax, 100)
     #fitdist = stats.expon.pdf(x, ae, loce)
@@ -63,6 +64,9 @@ def plot_emm_histogram(emissions: list) -> None:
     #linewidth=2,
     #label='Fit result',
     #)
+    axins = ax.inset_axes([0.6,0.4,0.4,0.3],xlim=(2000, 6000), ylim=(0,0.005))
+    axins.hist(only_fliers,bins=30, density=True)
+    ax.indicate_inset_zoom(axins, edgecolor="black")
     plt.show()
     fig = ax.get_figure()
     fig.savefig('histo.png')  
@@ -158,6 +162,9 @@ def viz_routes(trips: pd.DataFrame) -> None:
     
     
     """
+    # don't mutate the caller's DataFrame
+    trips = trips.copy()
+
     # read airports data set and restrict to just the routes from the simulation
     airports = read_airport_latlon("./flights/airports.dat")
     airports = airports.loc[(airports["IATA Code"].isin(trips["origin"])) | (airports["IATA Code"].isin(trips["destination"]))]

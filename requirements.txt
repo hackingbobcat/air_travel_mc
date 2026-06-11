@@ -1,0 +1,18 @@
+# Runtime dependencies
+pandas
+numpy
+scipy
+tqdm
+requests
+python-dotenv
+matplotlib
+seaborn
+plotly
+geopandas
+shapely
+beautifulsoup4
+lxml
+taipy
+
+# Test dependencies
+pytest
