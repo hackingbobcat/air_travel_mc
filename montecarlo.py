@@ -160,8 +160,7 @@ def pull_random_samples(departure_airport: str, alldest: pd.DataFrame, cabinclas
     # make weights for the cabins based on equipment
     
     bus_seats_filter = cabinclass[(cabinclass["airline"] == airline) & (cabinclass["equipment"] == aircraft)]
-    #print(bus_seats_filter)
-    bus_seats = bus_seats_filter.iat[0,3]
+    bus_seats = bus_seats_filter["Avg_seatfraction"].iloc[0]
     weights = [bus_seats, 1-bus_seats]
     #print(weights)
     population = ["Business","Economy"]
@@ -191,8 +190,8 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
     # calculate total fuel burn based on trip distance
     fuelburn = fuelburn_coefs[0] + inputs["distance"]*fuelburn_coefs[1]
     total_seats_filter = cabinclass[(cabinclass["airline"] == inputs["airline"]) & (cabinclass["equipment"] == inputs["equip"])]
-    total_seats = int(total_seats_filter.iat[0,4])
-    seat_fraction = float(total_seats_filter.iat[0,3])
+    total_seats = int(total_seats_filter["Avg_totalseats"].iloc[0])
+    seat_fraction = float(total_seats_filter["Avg_seatfraction"].iloc[0])
     bus_seats = round(total_seats*seat_fraction,1)
     
     # calculate Yseat fraction for business and economy
@@ -219,7 +218,25 @@ def monte_carlo_loop(iterations: int)->list:
     cabinclass = pd.read_csv("cabinclasses.csv")
     with open("./flights/fuelburn.json", 'r') as file:
         emissions_lookup = json.load(file)
-    
+
+    # Drop (airline, equip) rows from all_dest that have no matching cabin-class
+    # entry; the sampler would otherwise crash on them in pull_random_samples /
+    # calculate_emissions. Warn the user so they can extend cabinclasses.csv.
+    cab_combos = cabinclass[["airline", "equipment"]].drop_duplicates().rename(
+        columns={"equipment": "equip"}
+    )
+    before = len(all_dest)
+    all_dest = all_dest.merge(cab_combos, on=["airline", "equip"], how="inner").reset_index(drop=True)
+    dropped = before - len(all_dest)
+    if dropped:
+        ad_combos = pd.read_csv("./flights/full_alldest.csv")[["airline", "equip"]].drop_duplicates()
+        missing = ad_combos.merge(cab_combos, on=["airline", "equip"], how="left", indicator=True)
+        missing = missing[missing["_merge"] == "left_only"][["airline", "equip"]]
+        print(f"Warning: {dropped} sampling rows dropped because the following "
+              f"{len(missing)} (airline, aircraft) combos have no entry in cabinclasses.csv:")
+        for _, r in missing.iterrows():
+            print(f"  {r['airline']:>3}  {r['equip']}")
+
     # turn list of dicts into a single dict
     emissions_coefs = {d['aircraft']:d['coefs'] for d in emissions_lookup}
 
@@ -290,8 +307,8 @@ index_names = origin_emm[ origin_emm['emissions'] == 0 ].index
 # drop the identified rows
 origin_emm.drop(index_names, inplace = True)
 #origin_emm.to_csv("originemm.csv")    
-#visualizations.plot_emm_by_origin(origin_emm)
-#visualizations.plot_emm_by_airline(airline_emm)
+visualizations.plot_emm_by_origin(origin_emm)
+visualizations.plot_emm_by_airline(airline_emm)
 visualizations.plot_emm_histogram(emit)
-#visualizations.viz_routes(flightroutes)
-#visualizations.plot_trips_per_traveler(number_of_trips)
+visualizations.viz_routes(flightroutes)
+visualizations.plot_trips_per_traveler(number_of_trips)
