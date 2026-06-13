@@ -287,6 +287,25 @@ def monte_carlo_loop(iterations: int)->list:
 
 
     return all_travelers
+
+def calculate_emission_statistics(emissions: list) -> dict:
+    """
+    Calculate summary statistics for a distribution of CO2 emissions.
+
+    Parameters:
+    emissions: a list of per-traveler total CO2 emissions in kg, as returned by
+    the Monte Carlo simulation.
+
+    Returns:
+    a dictionary with keys 'mean', 'median', and 'std', each holding the
+    corresponding statistic in kg.
+    """
+    return {
+        "mean": np.mean(emissions),
+        "median": np.median(emissions),
+        "std": np.std(emissions),
+    }
+
 # iterations of the simulation to run
 
 
@@ -312,9 +331,8 @@ for result in results:
         flight_dest.append(arr[i])
         flight_emm.append(emissions_for_flight[i])
         flight_airline.append(airlines_for_flight[i])
-meanemm =np.mean(emit)
-sdemm = np.std(emit)
-print(meanemm,sdemm)
+stats = calculate_emission_statistics(emit)
+print(stats)
 flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
 origin_emm = pd.DataFrame(data={'origin': flight_org, 'emissions': flight_emm})
 airline_emm = pd.DataFrame(data={'airline':flight_airline, 'emissions':flight_emm})
