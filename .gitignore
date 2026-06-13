@@ -5,4 +5,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .~lock.*#
+web/node_modules/
+web/dist/
+web/.svelte-kit/
+web/.env
 

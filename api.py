@@ -108,6 +108,15 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_methods=["GET", "POST"],
+    allow_headers=["X-API-Key", "Content-Type"],
+)
+
 # ---------------------------------------------------------------------------
 # Authentication
 # ---------------------------------------------------------------------------
@@ -160,7 +169,7 @@ class FlightInput(BaseModel):
 
 class EmissionsCompareRequest(BaseModel):
     flights: list[FlightInput] = Field(..., min_length=1, max_length=20)
-    webhook_url: AnyHttpUrl = Field(..., description="HTTPS URL to receive the result webhook")
+    webhook_url: AnyHttpUrl | None = Field(None, description="Optional HTTPS URL to receive the result webhook")
 
 
 class EmissionsCompareResponse(BaseModel):
@@ -218,7 +227,7 @@ async def _deliver_webhook(url: str, payload: WebhookPayload, max_retries: int =
 # Background task
 # ---------------------------------------------------------------------------
 
-async def _process_emissions_job(job_id: str, flights: list[FlightInput], webhook_url: str) -> None:
+async def _process_emissions_job(job_id: str, flights: list[FlightInput], webhook_url: str | None) -> None:
     JOBS[job_id]["status"] = "processing"
     try:
         total_emissions = 0.0
@@ -269,12 +278,25 @@ async def _process_emissions_job(job_id: str, flights: list[FlightInput], webhoo
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
 
-    await _deliver_webhook(webhook_url, payload)
+    if webhook_url is not None:
+        await _deliver_webhook(webhook_url, payload)
 
 
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
+@app.get("/v1/options")
+async def get_options() -> dict:
+    """Return airports and route map for populating client-side dropdowns. No auth required."""
+    departure_df = DATA["departure_df"]
+    all_dest = DATA["all_dest"]
+    airports = sorted(departure_df["IATA Code"].str.strip().tolist())
+    route_map: dict[str, dict[str, list[str]]] = {}
+    for _, row in all_dest[["origin", "destination", "airline"]].drop_duplicates().iterrows():
+        route_map.setdefault(row["origin"], {}).setdefault(row["destination"], []).append(row["airline"])
+    return {"airports": airports, "route_map": route_map}
+
 
 @app.post("/v1/emissions/compare", response_model=EmissionsCompareResponse, status_code=202)
 @limiter.limit("10/minute")
@@ -285,10 +307,11 @@ async def compare_emissions(
     _: str = Depends(verify_api_key),
 ) -> EmissionsCompareResponse:
     """Submit a set of round-trip flights for emissions comparison against the MC distribution."""
-    try:
-        _validate_webhook_url(str(body.webhook_url))
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+    if body.webhook_url is not None:
+        try:
+            _validate_webhook_url(str(body.webhook_url))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     job_id = str(uuid.uuid4())
     JOBS[job_id] = {"status": "pending"}
@@ -297,7 +320,7 @@ async def compare_emissions(
         _process_emissions_job,
         job_id=job_id,
         flights=body.flights,
-        webhook_url=str(body.webhook_url),
+        webhook_url=str(body.webhook_url) if body.webhook_url is not None else None,
     )
 
     return EmissionsCompareResponse(
