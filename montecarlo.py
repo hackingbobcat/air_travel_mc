@@ -227,12 +227,16 @@ def calculate_emissions(inputs: dict, emissions_lookup: dict, cabinclass: pd.Dat
 
     return emissions
 
-def monte_carlo_loop(iterations: int)->list:
+def load_simulation_data(base_dir: str = ".") -> tuple:
+    """Load and validate all data files needed by the simulation.
 
-    departure_airport_df = pd.read_csv("./flights/dest_freq.csv")
-    all_dest = pd.read_csv("./flights/full_alldest.csv")
-    cabinclass = pd.read_csv("cabinclasses.csv")
-    with open("./flights/fuelburn.json", 'r') as file:
+    Returns:
+        (departure_airport_df, all_dest, cabinclass, emissions_coefs)
+    """
+    departure_airport_df = pd.read_csv(f"{base_dir}/flights/dest_freq.csv")
+    all_dest = pd.read_csv(f"{base_dir}/flights/full_alldest.csv")
+    cabinclass = pd.read_csv(f"{base_dir}/cabinclasses.csv")
+    with open(f"{base_dir}/flights/fuelburn.json", 'r') as file:
         emissions_lookup = json.load(file)
 
     # Drop (airline, equip) rows from all_dest that have no matching cabin-class
@@ -245,7 +249,8 @@ def monte_carlo_loop(iterations: int)->list:
     all_dest = all_dest.merge(cab_combos, on=["airline", "equip"], how="inner").reset_index(drop=True)
     dropped = before - len(all_dest)
     if dropped:
-        ad_combos = pd.read_csv("./flights/full_alldest.csv")[["airline", "equip"]].drop_duplicates()
+        raw_all_dest = pd.read_csv(f"{base_dir}/flights/full_alldest.csv")
+        ad_combos = raw_all_dest[["airline", "equip"]].drop_duplicates()
         missing = ad_combos.merge(cab_combos, on=["airline", "equip"], how="left", indicator=True)
         missing = missing[missing["_merge"] == "left_only"][["airline", "equip"]]
         print(f"Warning: {dropped} sampling rows dropped because the following "
@@ -253,8 +258,46 @@ def monte_carlo_loop(iterations: int)->list:
         for _, r in missing.iterrows():
             print(f"  {r['airline']:>3}  {r['equip']}")
 
-    # turn list of dicts into a single dict
-    emissions_coefs = {d['aircraft']:d['coefs'] for d in emissions_lookup}
+    emissions_coefs = {d['aircraft']: d['coefs'] for d in emissions_lookup}
+    return departure_airport_df, all_dest, cabinclass, emissions_coefs
+
+
+def get_route_distance(origin: str, destination: str, all_dest_df: pd.DataFrame) -> int:
+    """Return the route distance in km for an origin-destination pair."""
+    mask = (
+        (all_dest_df["origin"] == origin.upper().strip()) &
+        (all_dest_df["destination"] == destination.upper().strip())
+    )
+    rows = all_dest_df.loc[mask]
+    if rows.empty:
+        raise ValueError(f"Route {origin}-{destination} not found in dataset")
+    return int(rows.iloc[0]["distance"])
+
+
+def get_typical_aircraft(
+    origin: str, destination: str, airline: str, all_dest_df: pd.DataFrame
+) -> str:
+    """Return the most-flown aircraft for (origin, destination, airline) by equipfreq."""
+    mask = (
+        (all_dest_df["origin"] == origin.upper().strip()) &
+        (all_dest_df["destination"] == destination.upper().strip()) &
+        (all_dest_df["airline"] == airline.upper().strip())
+    )
+    rows = all_dest_df.loc[mask]
+    if rows.empty:
+        raise ValueError(
+            f"No route data for {origin}-{destination} operated by {airline}"
+        )
+    return rows.loc[rows["equipfreq"].idxmax(), "equip"]
+
+
+def monte_carlo_loop(
+    iterations: int,
+    departure_airport_df: pd.DataFrame,
+    all_dest: pd.DataFrame,
+    cabinclass: pd.DataFrame,
+    emissions_coefs: dict,
+) -> list:
 
     all_travelers = []
 
@@ -306,43 +349,40 @@ def calculate_emission_statistics(emissions: list) -> dict:
         "std": np.std(emissions),
     }
 
-# iterations of the simulation to run
-
-
-# run the Monte Carlo loop and generate results
-results = monte_carlo_loop(1000)
-emit = []
-#mean_emit = []
-origins = []
-flight_org = []
-flight_dest = []
-flight_emm = []
-flight_airline = []
-for result in results:
-    # calculate total emissions for each traveler
-    origins.append(result.ret_origin())
-    emit.append(result.sum_emissions())
-    #mean_emit.append(result.average_emissions())
-    (org,arr) = result.make_route_lists()
-    emissions_for_flight = result.return_emissions()
-    airlines_for_flight = result.ret_airlines()
-    for i, apt in enumerate(org):
-        flight_org.append(apt)
-        flight_dest.append(arr[i])
-        flight_emm.append(emissions_for_flight[i])
-        flight_airline.append(airlines_for_flight[i])
-stats = calculate_emission_statistics(emit)
-print(stats)
-flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
-origin_emm = pd.DataFrame(data={'origin': flight_org, 'emissions': flight_emm})
-airline_emm = pd.DataFrame(data={'airline':flight_airline, 'emissions':flight_emm})
-# find rows in origin_emm with zero emissions - these are Travelers with no trips
-index_names = origin_emm[ origin_emm['emissions'] == 0 ].index 
-# drop the identified rows
-origin_emm.drop(index_names, inplace = True)
-#origin_emm.to_csv("originemm.csv")    
-#visualizations.plot_emm_by_origin(origin_emm)
-#visualizations.plot_emm_by_airline(airline_emm)
-#visualizations.plot_emm_histogram(emit)
-visualizations.viz_routes(flightroutes)
-#visualizations.plot_trips_per_traveler(number_of_trips)
+if __name__ == "__main__":
+    # run the Monte Carlo loop and generate results
+    _data = load_simulation_data()
+    results = monte_carlo_loop(1000, *_data)
+    emit = []
+    origins = []
+    flight_org = []
+    flight_dest = []
+    flight_emm = []
+    flight_airline = []
+    for result in results:
+        # calculate total emissions for each traveler
+        origins.append(result.ret_origin())
+        emit.append(result.sum_emissions())
+        (org,arr) = result.make_route_lists()
+        emissions_for_flight = result.return_emissions()
+        airlines_for_flight = result.ret_airlines()
+        for i, apt in enumerate(org):
+            flight_org.append(apt)
+            flight_dest.append(arr[i])
+            flight_emm.append(emissions_for_flight[i])
+            flight_airline.append(airlines_for_flight[i])
+    stats = calculate_emission_statistics(emit)
+    print(stats)
+    flightroutes = pd.DataFrame(data={'origin':flight_org, 'destination':flight_dest})
+    origin_emm = pd.DataFrame(data={'origin': flight_org, 'emissions': flight_emm})
+    airline_emm = pd.DataFrame(data={'airline':flight_airline, 'emissions':flight_emm})
+    # find rows in origin_emm with zero emissions - these are Travelers with no trips
+    index_names = origin_emm[ origin_emm['emissions'] == 0 ].index
+    # drop the identified rows
+    origin_emm.drop(index_names, inplace = True)
+    #origin_emm.to_csv("originemm.csv")
+    #visualizations.plot_emm_by_origin(origin_emm)
+    #visualizations.plot_emm_by_airline(airline_emm)
+    #visualizations.plot_emm_histogram(emit)
+    visualizations.viz_routes(flightroutes)
+    #visualizations.plot_trips_per_traveler(number_of_trips)
